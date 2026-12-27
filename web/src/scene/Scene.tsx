@@ -28,10 +28,13 @@ import { type CameraApi, CameraRig, NEAR } from "./CameraRig";
 import { Ground } from "./Ground";
 import { type GroundAt, GroundTap } from "./GroundTap";
 import { HeightField } from "./heightField";
+import { Ink } from "./Ink";
 import { Pins } from "./Pins";
 import { photoTexture } from "./photo";
 import { poseOfMap } from "./pose";
 import { Sky } from "./Sky";
+import { StyleSwitch, useStyle } from "./StyleSwitch";
+import { type Sketch, sketchOf } from "./sketch";
 import "./scene.css";
 
 interface World {
@@ -79,6 +82,9 @@ export interface SceneProps {
 export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   const [world, setWorld] = useState<World | null>(null);
   const [photo, setPhoto] = useState<Texture | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [style, setStyle] = useStyle();
+  const [sketch, setSketch] = useState<Sketch | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const needle = useRef<SVGSVGElement>(null);
@@ -125,7 +131,10 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
     const { signal } = ctl;
     setError(null);
     getPhoto(parcel.id, world.terrain, signal)
-      .then((blob) => photoTexture(blob, world.terrain, ring, 4096))
+      .then((image) => {
+        if (!signal.aborted) setBlob(image);
+        return photoTexture(image, world.terrain, ring, 4096);
+      })
       .then(
         (texture) => {
           if (signal.aborted) texture.dispose();
@@ -140,9 +149,37 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
       clearTimeout(timer);
       ctl.abort();
       setPhoto(null);
+      setBlob(null);
       setWaited(false);
     };
   }, [parcel, ring, world, photoAttempt]);
+
+  // El dibujo sale de la foto. Hasta que está hecho se sigue viendo ella, para cambiar todo a la vez.
+  useEffect(() => {
+    if (style !== "dibujo" || !blob || !world) return;
+    let gone = false;
+    let made: Sketch | null = null;
+    // Se deja pintar el aviso antes de ponerse a dibujar.
+    const timer = setTimeout(() => {
+      sketchOf(blob, world.terrain, ring).then(
+        (s) => {
+          if (gone) return s.texture.dispose();
+          made = s;
+          setSketch(s);
+        },
+        () => {
+          if (!gone) setStyle("foto");
+        },
+      );
+    }, 60);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      made?.texture.dispose();
+      setSketch(null);
+    };
+  }, [style, blob, world, ring, setStyle]);
+  const drawn = style === "dibujo" && (sketch !== null || (!blob && error !== null));
 
   const hasPhoto = photo !== null;
   const farm = useFarm(parcel.id, ring, active);
@@ -270,7 +307,9 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
       ? "Levantando el terreno…"
       : !photo
         ? "Colocando la foto aérea…"
-        : null;
+        : style === "dibujo" && !drawn
+          ? "Dibujando la finca…"
+          : null;
 
   return (
     <section
@@ -291,8 +330,11 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
         <Sky />
         {world && (
           <>
-            <Content field={world.field} ring={ring} photo={photo} />
-            {trees && showTrees && hasPhoto && <Trees trees={trees} chosen={chosen} field={world.field} />}
+            <Content field={world.field} ring={ring} photo={photo} sketch={sketch} />
+            {drawn && <Ink />}
+            {trees && showTrees && hasPhoto && (
+              <Trees trees={trees} chosen={chosen} field={world.field} drawn={drawn} />
+            )}
             {trees && showTrees && editing && visible && (
               <TreeEditor
                 trees={trees}
@@ -497,6 +539,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
       )}
       {active && visible && world && (
         <>
+          <StyleSwitch style={style} onStyle={setStyle} />
           <button
             type="button"
             className="compass"

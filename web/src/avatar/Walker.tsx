@@ -11,6 +11,7 @@ import {
 } from "three";
 import type { SceneXZ } from "../geo/frame";
 import { type CameraApi, MOVES, TURNS, typing } from "../scene/CameraRig";
+import { comic } from "../scene/comic";
 import type { Pose } from "../scene/pose";
 import { SUN } from "../scene/sun";
 import { peek } from "../trees/peek";
@@ -65,6 +66,16 @@ function shade() {
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
   });
+  // En el dibujo, de borde nítido.
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.comic = comic;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float comic;")
+      .replace(
+        "#include <opaque_fragment>",
+        "if (comic > 0.5) diffuseColor.a = 0.5 * smoothstep(0.26, 0.3, diffuseColor.a);\n#include <opaque_fragment>",
+      );
+  };
   // Alargada hacia el lado contrario al sol, con los pies cerca de un extremo.
   const long = 1.9;
   const plane = new PlaneGeometry(0.85, long).rotateX(-Math.PI / 2).translate(0, 0, long / 2 - 0.42);

@@ -7,7 +7,7 @@ IGN, y verlas en 3D con su relieve, su foto aérea y los árboles que se ven en 
 [fase 1](docs/01-plan-fase-1.md) está cerrada; de la fase 2 están hechos los [árboles](docs/02-arboles.md),
 que se pueden corregir a mano, los [sensores](docs/03-sensores.md), listos para recibir lecturas reales, y los
 [elementos de la finca](docs/04-finca.md): caminos, balsas, casetas y vallas. De la fase 3, se puede
-[recorrer a pie](docs/05-paseo.md).
+[recorrer a pie](docs/05-paseo.md). La vista 3D se puede ver como foto o como [dibujo](docs/06-dibujo.md).
 
 Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
 
@@ -66,7 +66,7 @@ cd web && npm run e2e
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz |
 | `contracts` | Casos que servidor y navegador deben cumplir por igual |
-| `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
+| `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md), [dibujo](docs/06-dibujo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
 
 ## Licencia
 

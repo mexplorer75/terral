@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
+  IcosahedronGeometry,
   SRGBColorSpace,
   TubeGeometry,
   Vector3,
@@ -116,6 +117,22 @@ export function foliage(seed: number, cards: number, size: number) {
   g.setAttribute("color", new BufferAttribute(new Float32Array(color), 3));
   g.setIndex(index);
   return g;
+}
+
+/** La misma copa como bultos lisos, para el estilo dibujo. `few` deja solo los que se distinguen de lejos. */
+export function puffs(seed: number, detail: number, few = false) {
+  const all = lumps(random(seed));
+  const some = few ? [all[0], all[2], all[4], all.at(-1)] : all;
+  const parts = some.flatMap((lump) => {
+    if (!lump) return [];
+    const [center, r] = lump;
+    const g = new IcosahedronGeometry(r * 0.96, detail);
+    g.deleteAttribute("uv");
+    return [g.scale(1, FLAT, 1).translate(center.x, center.y, center.z)];
+  });
+  const merged = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  return merged;
 }
 
 /** Tronco y ramas principales. Las medidas a lo ancho son fracciones del radio de copa. */

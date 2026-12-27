@@ -7,17 +7,20 @@ import {
   Matrix4,
   MeshLambertMaterial,
   Quaternion,
+  SRGBColorSpace,
   type Texture,
   Vector3,
 } from "three";
+import { inked } from "../scene/comic";
 import type { HeightField } from "../scene/heightField";
 import type { SceneTree } from "./edits";
-import { foliage, leafTexture, random, wood } from "./model";
+import { foliage, leafTexture, puffs, random, wood } from "./model";
 import { parting } from "./peek";
 import { HIGHLIGHT } from "./TreeEditor";
 
 const SHAPES = 3; // árboles distintos; girados y estirados no se nota que se repiten
 const NEAR_M = 90; // más cerca, con todo el follaje
+const NEAR_DRAWN_M = 25; // un bulto liso necesita muchas caras solo si se ve grande
 const MAX_NEAR = 500;
 const FAR_M = 260; // más lejos ocupa pocos píxeles: sin tronco y con pocas hojas
 const MAX_MIDDLE = 2500;
@@ -30,10 +33,23 @@ interface Placed {
   at: Vector3;
   matrix: Matrix4;
   color: Color;
+  /** Su color en el estilo dibujo. */
+  ink: Color;
   shape: number;
 }
 
 const UP = new Vector3(0, 1, 0);
+/** El color de la foto, pero de rotulador: más claro y vivo, y tirando a verde aunque la copa saliera en sombra. */
+function marker(photo: Color) {
+  const { h, s, l } = photo.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+  return new Color().setHSL(
+    h + (0.27 - h) * 0.6,
+    Math.min(0.5, 0.24 + s * 0.6),
+    Math.min(0.56, 0.3 + l * 0.4),
+    SRGBColorSpace,
+  );
+}
+
 const CHOSEN = new Color(HIGHLIGHT).multiplyScalar(1.6);
 
 function seedOf(id: string) {
@@ -57,21 +73,26 @@ export function place(t: SceneTree, field: HeightField): Placed | null {
     id: t.id,
     at,
     matrix: new Matrix4().compose(at, turn, size),
+    ink: marker(new Color(t.color)),
     color: new Color(t.color).multiplyScalar(1.6), // compensa la sombra propia del modelo
     shape: Math.floor(rnd() * SHAPES),
   };
 }
 
-function build(capacity: number, leaves: Texture) {
+function build(capacity: number, leaves: Texture, drawn: boolean) {
   const group = new Group();
-  const green = parting(new MeshLambertMaterial({ map: leaves, alphaTest: 0.4, vertexColors: true }));
-  const brown = new MeshLambertMaterial({ color: "#6f5a48" });
+  const green = drawn
+    ? inked(new MeshLambertMaterial(), "puff", parting)
+    : inked(new MeshLambertMaterial({ map: leaves, alphaTest: 0.4, vertexColors: true }), "leaf", parting);
+  const brown = inked(new MeshLambertMaterial({ color: "#6f5a48" }));
   const shapes = Array.from({ length: SHAPES }, (_, shape) => {
+    const crown = (cards: number, size: number, detail: number, few = false) =>
+      drawn ? puffs(shape + 1, detail, few) : foliage(shape + 1, cards, size);
     // Podrían ser todos de la misma forma.
     const detailed = Math.min(capacity, MAX_MIDDLE);
-    const near = new InstancedMesh(foliage(shape + 1, 190, 0.42), green, Math.min(capacity, MAX_NEAR));
-    const middle = new InstancedMesh(foliage(shape + 1, 44, 0.78), green, detailed);
-    const far = new InstancedMesh(foliage(shape + 1, 14, 1.15), green, capacity);
+    const near = new InstancedMesh(crown(190, 0.42, 4), green, Math.min(capacity, MAX_NEAR));
+    const middle = new InstancedMesh(crown(44, 0.78, 2), green, detailed);
+    const far = new InstancedMesh(crown(14, 1.15, 1, true), green, capacity);
     const trunk = new InstancedMesh(wood(shape + 1), brown, detailed);
     for (const mesh of [near, middle, far, trunk]) {
       mesh.castShadow = true;
@@ -89,10 +110,10 @@ function build(capacity: number, leaves: Texture) {
     for (const [i, { p, d }] of byDistance.entries()) {
       const s = shapes[p.shape];
       if (!s) continue;
-      const isNear = i < MAX_NEAR && d < NEAR_M ** 2;
+      const isNear = i < MAX_NEAR && d < (drawn ? NEAR_DRAWN_M : NEAR_M) ** 2;
       const isMiddle = i < MAX_MIDDLE && d < FAR_M ** 2;
       const crown = isNear ? s.near : isMiddle ? s.middle : s.far;
-      crown.setColorAt(crown.count, chosen.has(p.id) ? CHOSEN : p.color);
+      crown.setColorAt(crown.count, chosen.has(p.id) ? CHOSEN : drawn ? p.ink : p.color);
       crown.setMatrixAt(crown.count++, p.matrix);
       if (crown !== s.far) s.trunk.setMatrixAt(s.trunk.count++, p.matrix);
     }
@@ -126,10 +147,12 @@ interface Props {
   trees: SceneTree[];
   chosen: ReadonlySet<string>;
   field: HeightField;
+  /** Con copas lisas, para el estilo dibujo. */
+  drawn: boolean;
 }
 
 /** Los árboles de la parcela, cada uno con su posición, ancho, altura y color. Los elegidos se resaltan. */
-export function Trees({ trees, chosen, field }: Props) {
+export function Trees({ trees, chosen, field, drawn }: Props) {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
   const leaves = useMemo(leafTexture, []);
@@ -148,7 +171,7 @@ export function Trees({ trees, chosen, field }: Props) {
     [trees, field, known],
   );
   const capacity = Math.ceil((placed.length + 1) / SPARE) * SPARE;
-  const forest = useMemo(() => build(capacity, leaves), [capacity, leaves]);
+  const forest = useMemo(() => build(capacity, leaves, drawn), [capacity, leaves, drawn]);
   const last = useRef<{ eye: Vector3; reach: number } | null>(null);
 
   useEffect(() => () => leaves.dispose(), [leaves]);

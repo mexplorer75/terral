@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo } from "react";
 import { MeshLambertMaterial } from "three";
+import { inked } from "../scene/comic";
 import type { HeightField } from "../scene/heightField";
 import { Pins } from "../scene/Pins";
 import { HEIGHT, station } from "./model";
@@ -23,7 +24,7 @@ interface Props {
 export function Sensors({ posts, field, layer }: Props) {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
-  const material = useMemo(() => new MeshLambertMaterial({ vertexColors: true }), []);
+  const material = useMemo(() => inked(new MeshLambertMaterial({ vertexColors: true })), []);
   const kinds = [...new Set(posts.map((p) => p.kind))].sort().join();
   const shapes = useMemo(
     () =>

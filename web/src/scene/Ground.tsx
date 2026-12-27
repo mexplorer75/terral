@@ -1,13 +1,15 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { Object3D, type Texture } from "three";
+import { MeshLambertMaterial, Object3D, type Texture } from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { SceneXZ } from "../geo/frame";
+import { inked } from "./comic";
 import { drape, surface, walls } from "./geometry";
 import { grain } from "./grain";
 import type { HeightField } from "./heightField";
+import { patches, type Sketch } from "./sketch";
 import { SUN } from "./sun";
 
 function boundary(field: HeightField, ring: SceneXZ[]) {
@@ -33,10 +35,12 @@ interface Props {
   field: HeightField;
   ring: SceneXZ[];
   photo: Texture | null;
+  /** Con él, el suelo es un dibujo. */
+  sketch: Sketch | null;
 }
 
 /** El terreno como un bloque de tierra con la foto encima, la linde de la parcela y el sol que lo ilumina. */
-export function Ground({ field, ring, photo }: Props) {
+export function Ground({ field, ring, photo, sketch }: Props) {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
 
@@ -45,6 +49,18 @@ export function Ground({ field, ring, photo }: Props) {
   const top = useMemo(() => surface(field), [field]);
   const sides = useMemo(() => walls(field, base), [field, base]);
   const edge = useMemo(() => boundary(field, ring), [field, ring]);
+
+  const cover = useMemo(() => {
+    if (sketch) return inked(new MeshLambertMaterial({ map: sketch.texture }), "sketch", patches(sketch));
+    const color = photo ? "#ffffff" : "#b7a78c";
+    return inked(new MeshLambertMaterial({ map: photo, color }), "ground", grain);
+  }, [photo, sketch]);
+  const earth = useMemo(() => inked(new MeshLambertMaterial({ vertexColors: true })), []);
+  useEffect(() => {
+    invalidate();
+    return () => cover.dispose();
+  }, [cover, invalidate]);
+  useEffect(() => () => earth.dispose(), [earth]);
 
   useEffect(
     () => () => {
@@ -103,17 +119,8 @@ export function Ground({ field, ring, photo }: Props) {
         target={target}
       />
       <primitive object={target} position={center} />
-      <mesh geometry={top} castShadow receiveShadow>
-        <meshLambertMaterial
-          key={photo ? "foto" : "tierra"}
-          map={photo}
-          onBeforeCompile={grain}
-          color={photo ? "#ffffff" : "#b7a78c"}
-        />
-      </mesh>
-      <mesh geometry={sides}>
-        <meshLambertMaterial vertexColors />
-      </mesh>
+      <mesh geometry={top} material={cover} castShadow receiveShadow />
+      <mesh geometry={sides} material={earth} />
       {edge.lines.map((l) => (
         <primitive key={l.uuid} object={l} />
       ))}

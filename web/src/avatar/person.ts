@@ -13,6 +13,7 @@ import {
   SphereGeometry,
   Vector2,
 } from "three";
+import { inked } from "../scene/comic";
 import { join, paint } from "../scene/parts";
 import { ball, limb, type Part, solidify, type XYZ } from "./solid";
 
@@ -253,9 +254,9 @@ export interface Figure {
 }
 
 export function person(): Figure {
-  const material = new MeshLambertMaterial({ vertexColors: true });
+  const material = inked(new MeshLambertMaterial({ vertexColors: true }));
   // `side: 2`: al ala del sombrero se le ve también la cara de abajo.
-  const straw = new MeshLambertMaterial({ vertexColors: true, side: 2 });
+  const straw = inked(new MeshLambertMaterial({ vertexColors: true, side: 2 }));
   const bones = {} as Record<Joint, Bone>;
   for (const [j, up, at] of JOINTS) {
     const bone = new Bone();

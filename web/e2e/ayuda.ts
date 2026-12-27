@@ -11,6 +11,10 @@ export const test = base.extend<{ page: Page }>({
   page: async ({ page }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // Un sombreador que no compila deja la escena sin pintar, pero no lanza nada.
+    page.on("console", (m) => {
+      if (m.text().includes("THREE.WebGLProgram")) errors.push(m.text());
+    });
     if (!process.env.TERRAL_E2E_REAL) {
       await page.route("https://www.ign.es/**", (r) => r.fulfill({ body: TILE, contentType: "image/png" }));
     }

@@ -9,6 +9,7 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
 } from "three";
+import { inked, lane, waves } from "../scene/comic";
 import type { Road } from "./api";
 
 /*
@@ -89,26 +90,36 @@ function meshTexture() {
 
 export function makeKit() {
   const road = (surface: Road["surface"]) =>
-    new MeshLambertMaterial({
-      map: roadTexture(surface),
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-      // Va pegado al suelo: así no parpadea con él.
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -8,
-    });
+    inked(
+      new MeshLambertMaterial({
+        map: roadTexture(surface),
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        // Va pegado al suelo: así no parpadea con él.
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -8,
+      }),
+      "lane",
+      lane,
+    );
   const kit = {
     camino: { tierra: road("tierra"), grava: road("grava"), hormigon: road("hormigon") },
-    solid: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
-    water: new MeshPhongMaterial({ color: "#53827b", specular: "#9fb4bd", shininess: 60, side: DoubleSide }),
-    mesh: new MeshLambertMaterial({
-      map: meshTexture(),
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
+    solid: inked(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })),
+    water: inked(
+      new MeshPhongMaterial({ color: "#53827b", specular: "#9fb4bd", shininess: 60, side: DoubleSide }),
+      "water",
+      waves,
+    ),
+    mesh: inked(
+      new MeshLambertMaterial({
+        map: meshTexture(),
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+    ),
   };
   const all = [...Object.values(kit.camino), kit.solid, kit.water, kit.mesh];
   return {
