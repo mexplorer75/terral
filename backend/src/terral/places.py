@@ -16,8 +16,10 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from terral.cadastre import CadastreError, fetch_outline
 from terral.ign.coverages import new_client
-from terral.parcels.geometry import SPAIN
+from terral.parcels.geometry import SPAIN, InvalidBoundary, clean_ring, measure
+from terral.parcels.models import Boundary
 
 GEOCODER = "https://www.cartociudad.es/geocoder/api/geocoder"
 CATASTRO = "https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_CPMRC"
@@ -49,6 +51,13 @@ class Place(BaseModel):
     position: Position | None = None
     id: str | None = None
     type: str | None = None
+    cadastre: str | None = None  # referencia de 14 caracteres: se puede pedir su contorno
+
+
+class ParcelOutline(BaseModel):
+    boundary: Boundary
+    official_area_m2: float
+    partial: bool
 
 
 class PlacesDown(RuntimeError):
@@ -101,7 +110,7 @@ def find_cadastre(client: httpx.Client, ref: str) -> list[Place]:
         return []  # la referencia no existe
     where = " ".join((root.findtext(".//{*}ldt") or "").split())
     position = Position(lon=float(lon), lat=float(lat))
-    return [Place(label=where or ref, detail=f"Catastro, {ref}", position=position)]
+    return [Place(label=where or ref, detail=f"Catastro, {ref}", position=position, cadastre=ref)]
 
 
 # ------------------------------------------------------------------ CartoCiudad
@@ -188,8 +197,8 @@ def client() -> Iterator[httpx.Client]:
     with new_client() as c:
         try:
             yield c
-        except (httpx.HTTPError, PlacesDown) as e:
-            raise HTTPException(502, "El buscador no responde ahora. Vuelve a intentarlo.") from e
+        except (httpx.HTTPError, PlacesDown, CadastreError) as e:
+            raise HTTPException(502, "El servicio de búsqueda no responde ahora. Vuelve a intentarlo.") from e
 
 
 Client = Annotated[httpx.Client, Depends(client, scope="function")]
@@ -217,3 +226,23 @@ def locate_place(
     if position is None:
         raise HTTPException(404, "Ese lugar no tiene posición en el mapa. Prueba con otro resultado.")
     return position
+
+
+@router.get("/outline")
+def outline(ref: Annotated[str, Query(max_length=30)], c: Client) -> ParcelOutline:
+    code = parse_cadastre(ref)
+    if code is None:
+        raise HTTPException(422, "Eso no es una referencia catastral")
+    found = fetch_outline(c, code)
+    if found is None:
+        raise HTTPException(404, "El Catastro no tiene el contorno de esa parcela.")
+    try:
+        ring = clean_ring([found.ring])
+        measure(ring)
+    except InvalidBoundary as e:
+        raise HTTPException(422, f"El contorno del Catastro no se puede usar. {e}.") from e
+    return ParcelOutline(
+        boundary=Boundary(coordinates=[ring]),
+        official_area_m2=found.official_area_m2,
+        partial=found.partial,
+    )

@@ -33,6 +33,10 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - CartoCiudad no encuentra referencias catastrales. Se consultan al Catastro, tanto rústicas como urbanas, con los 14 primeros caracteres.
 - Lo que se escribe en el buscador se envía a esos servicios públicos, salvo las coordenadas.
 - El Catastro no cubre el País Vasco ni Navarra, que tienen el suyo.
+- Al elegir una referencia, el contorno del Catastro (WFS INSPIRE, `cadastre.py`) entra como dibujo nuevo, sin guardar. Si ya hay un dibujo empezado no se toca.
+- El contorno se pide en grados (EPSG:4258). En UTM 30 se desvía fuera de su huso: 1,4 m en Tenerife.
+- Rigen los límites de cualquier parcela (1000 m de lado, 500 vértices). De una parcela con huecos o varios trozos solo entra el borde del mayor, y se avisa.
+- La referencia catastral no se guarda con la parcela.
 
 ## Objetivos de rendimiento
 

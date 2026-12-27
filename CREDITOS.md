@@ -4,7 +4,7 @@
 
 Relieve, vegetación, ortofoto PNOA y mapa base: **CC BY 4.0 scne.es** (Instituto Geográfico Nacional / Sistema Cartográfico Nacional).
 
-Búsqueda de lugares: CartoCiudad, CC BY 4.0 scne.es. Referencias catastrales: Dirección General del Catastro.
+Búsqueda de lugares: CartoCiudad, CC BY 4.0 scne.es. Referencias y contornos catastrales: Dirección General del Catastro.
 
 ## Código
 

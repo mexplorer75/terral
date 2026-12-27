@@ -26,6 +26,10 @@ body,
   height: 100%;
   margin: 0;
 }
+/* Las esquinas y marcadores se quedan por debajo de los paneles. */
+.map {
+  isolation: isolate;
+}
 .shell {
   position: relative;
   overflow: hidden;
@@ -345,6 +349,14 @@ body,
   margin: 0;
   padding: 12px 14px;
   border-top: 1px solid var(--cal-2);
+}
+.notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--cal-2);
+}
+.notice:empty {
+  display: none;
 }
 .pin {
   width: 30px;

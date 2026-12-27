@@ -21,15 +21,23 @@ const ErrorText = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
+/** Siempre presente, aunque vacío: así los lectores de pantalla leen el texto cuando llega. */
+const Notice = ({ children }: { children: string | null }) => (
+  <p className="notice" role="status">
+    {children}
+  </p>
+);
+
 interface ListProps {
   parcels: Parcel[] | null;
   error: string | null;
+  notice: string | null;
   onRetry: () => void;
   onOpen: (id: number) => void;
   onNew: () => void;
 }
 
-export function ListPanel({ parcels, error, onRetry, onOpen, onNew }: ListProps) {
+export function ListPanel({ parcels, error, notice, onRetry, onOpen, onNew }: ListProps) {
   return (
     <section className="panel" aria-label="Parcelas">
       <h2>Parcelas</h2>
@@ -41,6 +49,7 @@ export function ListPanel({ parcels, error, onRetry, onOpen, onNew }: ListProps)
           </button>
         </>
       )}
+      <Notice>{notice}</Notice>
       {!parcels && !error && <p className="muted">Cargando…</p>}
       {parcels?.length === 0 && (
         <p className="muted">Acerca el mapa a tu finca y dibuja su contorno sobre la foto aérea.</p>
@@ -132,6 +141,7 @@ export function DetailPanel({ parcel, onBack, onEdit, onDelete }: DetailProps) {
 interface DrawProps {
   isNew: boolean;
   initialName: string;
+  notice: string | null;
   draft: Draft;
   shape: Shape;
   onUndo: () => void;
@@ -170,6 +180,7 @@ export function DrawPanel(props: DrawProps) {
           ["Perímetro", formatLength(perimeter)],
         ]}
       />
+      <Notice>{props.notice}</Notice>
       <p className={problem && shape.closed ? "hint" : "muted"}>
         {problem ?? "Arrastra las esquinas para ajustar. Clic derecho o Supr quita una."}
       </p>

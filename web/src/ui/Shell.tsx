@@ -8,8 +8,18 @@ import { ParcelLayer } from "../map/ParcelLayer";
 import { PlacePin } from "../map/PlacePin";
 import type { BaseLayer } from "../map/style";
 import { createParcel, deleteParcel, listParcels, type Parcel, updateParcel } from "../parcels/api";
-import { addPoint, commit, type Draft, redo, type Shape, startDraft, toRing, undo } from "../parcels/draft";
-import type { Position } from "../places/api";
+import {
+  addPoint,
+  commit,
+  type Draft,
+  formatArea,
+  redo,
+  type Shape,
+  startDraft,
+  toRing,
+  undo,
+} from "../parcels/draft";
+import { cadastreOutline, type Outline, type Place, type Position, parcelName } from "../places/api";
 import { SearchBox } from "../places/SearchBox";
 import { Coordinates } from "./Coordinates";
 import { DetailPanel, DrawPanel, ListPanel } from "./panels";
@@ -22,8 +32,15 @@ const BASES: [BaseLayer, string][] = [
 const HASH = /^#parcela=(\d+)$/;
 const idFromUrl = () => Number(HASH.exec(location.hash)?.[1]) || null;
 
-function showParcel(map: MapLibre, parcel: Parcel) {
-  const ring = parcel.boundary.coordinates[0];
+function outlineNotice({ official_area_m2, partial }: Outline) {
+  const warning = partial
+    ? "Tiene huecos o varios trozos: aquí solo está el borde del mayor."
+    : "Compáralo con la foto: puede no coincidir con el terreno.";
+  return `Contorno del Catastro (${formatArea(official_area_m2)} en su ficha). ${warning}`;
+}
+
+function showParcel(map: MapLibre, { boundary }: Pick<Parcel, "boundary">) {
+  const ring = boundary.coordinates[0];
   const lons = ring.map((p) => p[0]);
   const lats = ring.map((p) => p[1]);
   flyToBox(map, [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]);
@@ -39,6 +56,10 @@ export function Shell() {
   const [preview, setPreview] = useState<Shape | null>(null);
 
   const [place, setPlace] = useState<Position | null>(null);
+  // Parcela del Catastro cuyo contorno se está pidiendo.
+  const [importing, setImporting] = useState<Place | null>(null);
+  const [newName, setNewName] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const crosshair = useRef<HTMLDivElement>(null);
 
   const selected = parcels?.find((p) => p.id === selectedId) ?? null;
@@ -70,7 +91,53 @@ export function Shell() {
   const finish = useCallback(() => {
     setDraft(null);
     setPreview(null);
+    setNotice(null);
+    setNewName("");
   }, []);
+
+  // Abrir otra cosa abandona el contorno que se estuviera pidiendo.
+  const open = useCallback((id: number | null) => {
+    setImporting(null);
+    setNotice(null);
+    setSelectedId(id);
+  }, []);
+
+  const found = (at: Position | null, what?: Place) => {
+    setPlace(at);
+    setImporting(null);
+    if (!what?.cadastre) return;
+    if (draft && (selected || draft.shape.points.length || dirty || draft.future.length)) {
+      setNotice("Guarda o descarta este dibujo y vuelve a buscar para traer el contorno del Catastro.");
+      return;
+    }
+    finish();
+    open(null);
+    setImporting(what);
+  };
+
+  useEffect(() => {
+    if (!map || !importing?.cadastre) return;
+    const ctl = new AbortController();
+    setNotice("Trayendo el contorno del Catastro…");
+    cadastreOutline(importing.cadastre, ctl.signal).then(
+      (outline) => {
+        if (ctl.signal.aborted) return;
+        setNewName(parcelName(importing));
+        setDraft(startDraft(outline.boundary.coordinates[0]));
+        setNotice(outlineNotice(outline));
+        setPlace(null);
+        setImporting(null);
+        showParcel(map, outline);
+      },
+      (e: Error) => {
+        if (ctl.signal.aborted) return;
+        setNotice(e.message);
+        setImporting(null);
+      },
+    );
+    return () => ctl.abort();
+  }, [map, importing]);
+
   const change = useCallback((s: Shape) => {
     setPreview(null);
     setDraft((d) => d && commit(d, s));
@@ -129,10 +196,11 @@ export function Shell() {
     <ListPanel
       parcels={parcels}
       error={loadError}
+      notice={notice}
       onRetry={load}
-      onOpen={setSelectedId}
+      onOpen={open}
       onNew={() => {
-        setSelectedId(null);
+        open(null);
         setDraft(startDraft());
       }}
     />
@@ -141,7 +209,8 @@ export function Shell() {
     panel = (
       <DrawPanel
         isNew={!selected}
-        initialName={selected?.name ?? ""}
+        initialName={selected?.name ?? newName}
+        notice={notice}
         draft={draft}
         shape={shape}
         onUndo={() => setDraft(undo(draft))}
@@ -157,7 +226,7 @@ export function Shell() {
       <DetailPanel
         key={selected.id}
         parcel={selected}
-        onBack={() => setSelectedId(null)}
+        onBack={() => open(null)}
         onEdit={() => setDraft(startDraft(selected.boundary.coordinates[0]))}
         onDelete={remove}
       />
@@ -173,7 +242,7 @@ export function Shell() {
             map={map}
             parcels={(parcels ?? []).filter((p) => !(drawing && p.id === selectedId))}
             selectedId={selectedId}
-            onSelect={drawing ? null : setSelectedId}
+            onSelect={drawing ? null : open}
           />
           {shape && <DraftLayer map={map} shape={shape} onPreview={setPreview} onCommit={change} />}
           {place && <PlacePin map={map} place={place} />}
@@ -185,7 +254,7 @@ export function Shell() {
         <img src="/marca.svg" alt="" width="40" height="40" />
         <h1>{BRAND}</h1>
       </header>
-      <SearchBox onFound={setPlace} />
+      <SearchBox onFound={found} />
       <fieldset className="bases">
         <legend className="sr-only">Fondo del mapa</legend>
         {BASES.map(([id, label]) => (

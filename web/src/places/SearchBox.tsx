@@ -5,7 +5,7 @@ const PAUSE_MS = 250;
 const MIN_LETTERS = 2;
 
 /** Buscador con sugerencias (patrón «combobox»). `onFound(null)` cuando se vacía. */
-export function SearchBox({ onFound }: { onFound: (p: Position | null) => void }) {
+export function SearchBox({ onFound }: { onFound: (at: Position | null, place?: Place) => void }) {
   const [text, setText] = useState("");
   // Lo que se busca; al elegir un resultado el texto cambia, pero no se vuelve a buscar.
   const [query, setQuery] = useState("");
@@ -30,7 +30,7 @@ export function SearchBox({ onFound }: { onFound: (p: Position | null) => void }
       const position = await positionOf(place, ctl.signal);
       if (ctl.signal.aborted) return;
       setOpen(false);
-      onFound(position);
+      onFound(position, place);
     } catch (e) {
       if (ctl.signal.aborted) return;
       setMessage((e as Error).message);
