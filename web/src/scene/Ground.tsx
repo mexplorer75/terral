@@ -4,9 +4,10 @@ import { MeshLambertMaterial, Object3D, type Texture } from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { stoneWall } from "../farm/kit";
 import type { SceneXZ } from "../geo/frame";
 import { inked } from "./comic";
-import { drape, surface, walls } from "./geometry";
+import { drape, surface, terraces, walls } from "./geometry";
 import { grain } from "./grain";
 import type { HeightField } from "./heightField";
 import { patches, type Sketch } from "./sketch";
@@ -47,6 +48,8 @@ export function Ground({ field, ring, photo, sketch }: Props) {
   const size = Math.hypot(field.east - field.grid.x0, field.south - field.grid.z0);
   const base = field.lowest - Math.max(8, size * 0.04);
   const top = useMemo(() => surface(field), [field]);
+  const steps = useMemo(() => terraces(field, top), [field, top]);
+  const stone = useMemo(() => (steps ? stoneWall() : null), [steps !== null]);
   const sides = useMemo(() => walls(field, base), [field, base]);
   const edge = useMemo(() => boundary(field, ring), [field, ring]);
 
@@ -60,16 +63,32 @@ export function Ground({ field, ring, photo, sketch }: Props) {
     invalidate();
     return () => cover.dispose();
   }, [cover, invalidate]);
-  useEffect(() => () => earth.dispose(), [earth]);
+  // Tierra vista, como el talud de las balsas.
+  const bank = useMemo(() => inked(new MeshLambertMaterial({ color: "#a08d70" }), "ground", grain), []);
+  useEffect(
+    () => () => {
+      earth.dispose();
+      bank.dispose();
+    },
+    [earth, bank],
+  );
+  useEffect(
+    () => () => {
+      stone?.map?.dispose();
+      stone?.dispose();
+    },
+    [stone],
+  );
 
   useEffect(
     () => () => {
       top.dispose();
+      for (const g of steps ?? []) g.dispose();
       sides.dispose();
       edge.geometry.dispose();
       for (const l of edge.lines) l.material.dispose();
     },
-    [top, sides, edge],
+    [top, steps, sides, edge],
   );
 
   // Nada se mueve: las sombras se calculan una vez por terreno y no en cada fotograma.
@@ -120,6 +139,13 @@ export function Ground({ field, ring, photo, sketch }: Props) {
       />
       <primitive object={target} position={center} />
       <mesh geometry={top} material={cover} castShadow receiveShadow />
+      {steps && stone && (
+        <>
+          <mesh geometry={steps[0]} material={cover} castShadow receiveShadow />
+          <mesh geometry={steps[1]} material={bank} castShadow receiveShadow />
+          <mesh geometry={steps[2]} material={stone} castShadow receiveShadow />
+        </>
+      )}
       <mesh geometry={sides} material={earth} />
       {edge.lines.map((l) => (
         <primitive key={l.uuid} object={l} />

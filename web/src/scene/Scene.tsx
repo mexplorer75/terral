@@ -10,6 +10,7 @@ import { Farm } from "../farm/Farm";
 import { FarmPanel } from "../farm/FarmPanel";
 import { Handles } from "../farm/Handles";
 import { occupied } from "../farm/items";
+import { reliefKey, terraceAt, withRelief } from "../farm/relief";
 import { useFarm } from "../farm/useFarm";
 import { localFrame, type SceneXZ } from "../geo/frame";
 import type { Parcel } from "../parcels/api";
@@ -58,6 +59,16 @@ function useTexture(texture: Texture | null) {
 function Content(props: Parameters<typeof Ground>[0]) {
   useTexture(props.photo);
   return <Ground {...props} />;
+}
+
+/** El valor cuando deja de cambiar: rehacer el terreno en cada paso de un arrastre iría a tirones. */
+function useSettled<T>(value: T, ms: number) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -183,6 +194,11 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
 
   const hasPhoto = photo !== null;
   const farm = useFarm(parcel.id, ring, active);
+  const relief = useSettled(
+    useMemo(() => reliefKey(farm.shown), [farm.shown]),
+    150,
+  );
+  const field = useMemo(() => world && withRelief(world.field, relief), [world, relief]);
   const found = useTrees(parcel.id, ring, hasPhoto);
   const { edit } = found;
   // Donde hay algo construido no hay árbol, aunque la foto lo parezca. Al quitarlo, vuelve.
@@ -251,9 +267,8 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   const walk = useWalk(camera, active);
   const meter = useRef<HTMLParagraphElement>(null);
   const place = useMemo(
-    () =>
-      walk.on && world ? placeOf(world.field, (showTrees && hasPhoto && trees) || [], farm.items) : null,
-    [walk.on, world, showTrees, hasPhoto, trees, farm.items],
+    () => (walk.on && field ? placeOf(field, (showTrees && hasPhoto && trees) || [], farm.items) : null),
+    [walk.on, field, showTrees, hasPhoto, trees, farm.items],
   );
 
   const built = useRef<Group>(null);
@@ -263,17 +278,30 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
       farm.points.map(([x, z], i) => ({
         id: `punto-${i}`,
         x,
-        y: world?.field.heightAt(...world.field.clamp(x, z)) || (world?.field.lowest ?? 0),
+        y: field?.heightAt(...field.clamp(x, z)) || (field?.lowest ?? 0),
         z,
       })),
-    [farm.points, world],
+    [farm.points, field],
   );
   const tapFarm = (at: SceneXZ | null, ray: Raycaster) => {
     if (farm.draft) return at && farm.tap(at);
     // Lo más cercano que toca la línea, si no hay una loma delante.
     const [hit] = built.current ? ray.intersectObject(built.current, true) : [];
-    const wall = world?.field.hit({ from: ray.ray.origin, way: ray.ray.direction }) ?? Infinity;
-    farm.choose(hit && hit.distance < wall + 1 ? (hit.object.parent?.userData.item ?? null) : null);
+    const wall = field?.hit({ from: ray.ray.origin, way: ray.ray.direction }) ?? Infinity;
+    if (hit && hit.distance < wall + 1) farm.choose(hit.object.parent?.userData.item ?? null);
+    else {
+      // De lejos una línea se ve fina: se perdona más.
+      const slack = Math.max(
+        2.5,
+        0.04 *
+          Math.hypot(
+            ray.ray.origin.y - (field?.lowest ?? 0),
+            ray.ray.origin.x - (at?.[0] ?? 0),
+            ray.ray.origin.z - (at?.[1] ?? 0),
+          ),
+      );
+      farm.choose((at && terraceAt(farm.items, at, slack)?.id) ?? null);
+    }
   };
 
   const ready = photo !== null || error !== null || waited;
@@ -329,17 +357,17 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
         camera={{ fov: FOV, near: NEAR, far: 60000 }}
       >
         <Sky />
-        {world && (
+        {field && (
           <>
-            <Content field={world.field} ring={ring} photo={photo} sketch={sketch} />
+            <Content field={field} ring={ring} photo={photo} sketch={sketch} />
             {drawn && <Ink />}
             {trees && showTrees && hasPhoto && (
-              <Trees trees={trees} chosen={chosen} field={world.field} drawn={drawn} />
+              <Trees trees={trees} chosen={chosen} field={field} drawn={drawn} />
             )}
             {trees && showTrees && editing && visible && (
               <TreeEditor
                 trees={trees}
-                field={world.field}
+                field={field}
                 tool={tool}
                 selected={selected}
                 band={band}
@@ -353,17 +381,17 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 }}
               />
             )}
-            {visible && <Sensors posts={posts} field={world.field} layer={tags} />}
-            {visible && <Farm items={farm.shown} field={world.field} group={built} trace={farm.trace} />}
+            {visible && <Sensors posts={posts} field={field} layer={tags} />}
+            {visible && <Farm items={farm.shown} field={field} group={built} trace={farm.trace} />}
             {visible && farm.open && (
               <>
-                <Pins pins={grips} field={world.field} layer={tags} />
-                <GroundTap field={world.field} onTap={tapFarm} groundAt={groundAt} />
+                <Pins pins={grips} field={field} layer={tags} />
+                <GroundTap field={field} onTap={tapFarm} groundAt={groundAt} />
               </>
             )}
             {visible && placing && (
               <GroundTap
-                field={world.field}
+                field={field}
                 onTap={(at) => {
                   if (!at) return;
                   const within = inside(ring, ...at);
@@ -387,7 +415,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 onLeave={walk.leave}
               />
             )}
-            <CameraRig field={world.field} ring={ring} needle={needle} onReady={setCamera} />
+            <CameraRig field={field} ring={ring} needle={needle} onReady={setCamera} />
           </>
         )}
       </Canvas>

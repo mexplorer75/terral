@@ -424,6 +424,8 @@ export function build(item: Item, field: HeightField, kit: Kit): Group {
       break;
     case "valla":
       group.add(...fence(item, ground, kit));
+      break;
+    case "bancal": // es el propio terreno: `scene/terraces.ts`
   }
   return group;
 }

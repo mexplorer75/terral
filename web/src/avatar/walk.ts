@@ -51,7 +51,9 @@ export function move(w: Walk, o: Orders, view: number, dt: number, place: Place)
   if (w.speed) w.phase = advance(w.phase, w.pace, dt);
   const y = place.floor(w.x, w.z);
   const before = w.y;
-  if (!Number.isNaN(y)) w.y = Math.abs(y - w.y) > 1 ? y : damp(w.y, y, 18, dt);
+  // Un muro de bancal se sube o se baja de un salto corto.
+  const jump = Math.abs(y - w.y);
+  if (!Number.isNaN(y)) w.y = jump > 5 ? y : damp(w.y, y, jump > 0.3 ? 10 : 18, dt);
   return push > 0 || w.speed > 0 || Math.abs(w.y - before) > 1e-4;
 }
 

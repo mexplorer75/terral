@@ -1,4 +1,4 @@
-"""Lo construido en una parcela: caminos, balsas, casetas y vallas, dibujado a mano sobre la foto."""
+"""Lo construido en una parcela: caminos, balsas, casetas, vallas y bancales, dibujado a mano sobre la foto."""
 
 from __future__ import annotations
 
@@ -66,7 +66,15 @@ class Fence(BaseModel):
     height_m: float = Limits(ge=0.5, le=3)
 
 
-Item = Annotated[Road | Pond | Hut | Fence, Limits(discriminator="kind")]
+class Terrace(BaseModel):
+    kind: Literal["bancal"]
+    id: ItemId
+    points: list[Point] = Limits(min_length=2, max_length=500)  # el borde, donde va el muro
+    edge: Literal["muro", "talud"]
+    height_m: float | None = Limits(default=None, gt=0, le=6)  # sin él, el que haga falta
+
+
+Item = Annotated[Road | Pond | Hut | Fence | Terrace, Limits(discriminator="kind")]
 
 
 class FarmItems(BaseModel):

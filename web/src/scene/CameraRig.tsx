@@ -68,6 +68,10 @@ export function CameraRig({ field, ring, needle, onReady }: Props) {
   const controls = useRef<OrbitControls>(null);
   const pressed = useRef(new Set<string>());
   const flight = useRef<Flight>(null);
+  // Hacer un bancal cambia el relieve, y no por eso se suelta la cámara.
+  const land = useRef(field);
+  land.current = field;
+  useEffect(() => invalidate(), [field, invalidate]);
 
   useLayoutEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,7 +89,7 @@ export function CameraRig({ field, ring, needle, onReady }: Props) {
     const x = (Math.min(...xs) + Math.max(...xs)) / 2;
     const z = (Math.min(...zs) + Math.max(...zs)) / 2;
     const radius = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2;
-    const y = groundAt(field, x, z);
+    const y = groundAt(land.current, x, z);
     // La parcela entera, vista desde el sur como en el mapa. En vertical manda el ancho de la pantalla.
     const half = Math.tan(MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect);
     const distance = (radius / half) * 0.92;
@@ -136,7 +140,7 @@ export function CameraRig({ field, ring, needle, onReady }: Props) {
     };
 
     onReady({
-      ground: (px, pz) => groundAt(field, px, pz),
+      ground: (px, pz) => groundAt(land.current, px, pz),
       enter: async (view) => {
         if (hidden) place(view);
         hidden = false;
@@ -170,7 +174,7 @@ export function CameraRig({ field, ring, needle, onReady }: Props) {
       controls.current = null;
       onReady(null);
     };
-  }, [camera, dom, field, ring, invalidate, onReady]);
+  }, [camera, dom, ring, invalidate, onReady]);
 
   useEffect(() => {
     const keys = pressed.current;

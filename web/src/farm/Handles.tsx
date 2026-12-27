@@ -1,6 +1,6 @@
 import { type PointerEvent, type RefObject, useRef } from "react";
 import type { GroundAt } from "../scene/GroundTap";
-import type { FarmState } from "./useFarm";
+import { closes, type FarmState } from "./useFarm";
 
 const SLOP = { mouse: 3, touch: 8 };
 let drags = 0;
@@ -9,7 +9,7 @@ let drags = 0;
 export function Handles({ farm, groundAt }: { farm: FarmState; groundAt: RefObject<GroundAt | null> }) {
   const drag = useRef<{ x: number; y: number; dx: number; dy: number; name: string; moved: boolean }>(null);
   const { points, draft } = farm;
-  const closes = draft && draft.kind !== "camino" && points.length >= 3;
+  const last = draft && closes(draft.kind) && points.length >= 3;
 
   const down = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
@@ -42,7 +42,7 @@ export function Handles({ farm, groundAt }: { farm: FarmState; groundAt: RefObje
     <div
       key={i}
       data-post={`punto-${i}`}
-      className={`grip${closes && i === 0 ? " is-first" : ""}`}
+      className={`grip${last && i === 0 ? " is-first" : ""}`}
       onPointerDown={down}
       onPointerMove={(e) => move(e, i)}
       onPointerUp={() => up(i)}

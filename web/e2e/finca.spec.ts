@@ -132,3 +132,51 @@ test("si la finca no carga o no se guarda, se dice y no se pierde", async ({ pag
   await expect(page.getByText("Cambios guardados.")).toBeVisible();
   expect(await items()).toHaveLength(1);
 });
+
+test("dibujar la línea de un bancal, cambiar su alto y caminar por él", async ({ page, isMobile }, info) => {
+  test.setTimeout(100_000);
+  await saveFromCadastre(page, REF, `Escalones ${info.project.name}`);
+  const { tap, items } = await openFarm(page, isMobile);
+  await button(page, "Bancal").click();
+  await tap(-90, 0);
+  await expect(button(page, "Terminar")).toBeDisabled();
+  await tap(90, 0);
+  await button(page, "Terminar").click();
+  await expect(button(page, "Muro")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Auto", { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => (await items())[0])
+    .toMatchObject({ kind: "bancal", edge: "muro", height_m: null });
+  await page.getByLabel("Alto").fill("3");
+  await expect.poll(async () => (await items())[0]).toMatchObject({ height_m: 3 });
+  await page.getByLabel("Alto").fill("0");
+  await expect.poll(async () => (await items())[0]).toMatchObject({ height_m: null });
+  await button(page, "Talud").click();
+  await expect.poll(async () => (await items())[0]).toMatchObject({ edge: "talud" });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `e2e/capturas/${info.project.name}-bancal.png` });
+
+  // Se suelta y se vuelve a elegir tocando la línea.
+  await button(page, "Listo").click();
+  await tap(0, 0);
+  await button(page, "Quitar bancal").click();
+  await expect.poll(async () => (await items()).length).toBe(0);
+  await button(page, "Deshacer").click();
+  await expect.poll(async () => (await items()).length).toBe(1);
+
+  await page.reload();
+  await in3d(page);
+  await expect(button(page, "Finca (1)")).toBeVisible();
+  await button(page, "Caminar").click();
+  await expect(button(page, "Ver con sus ojos")).toBeVisible();
+
+  // Mientras se lee la guía, las teclas no mueven ni sacan del paseo.
+  await button(page, "Cómo funciona").click();
+  const guide = page.getByRole("dialog", { name: "Cómo funciona" });
+  await guide.getByText("Finca: bancales").click();
+  await expect(guide.getByText("En la línea sale el muro")).toBeVisible();
+  await page.screenshot({ path: `e2e/capturas/${info.project.name}-guia.png` });
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
+  await expect(button(page, "Ver con sus ojos")).toBeVisible();
+});

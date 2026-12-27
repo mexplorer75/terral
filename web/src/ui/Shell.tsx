@@ -23,6 +23,7 @@ import { cadastreOutline, type Outline, type Place, type Position, parcelName } 
 import { SearchBox } from "../places/SearchBox";
 import { SceneView } from "../scene/SceneView";
 import { Coordinates } from "./Coordinates";
+import { Guide } from "./Guide";
 import { DetailPanel, DrawPanel, ListPanel } from "./panels";
 
 const BASES: [BaseLayer, string][] = [
@@ -272,6 +273,7 @@ export function Shell() {
       <header className="brand">
         <img src="/marca.svg" alt="" width="40" height="40" />
         <h1>{BRAND}</h1>
+        <Guide in3d={exploring} />
       </header>
       {selected && !drawing && kept3d && (
         <SceneView

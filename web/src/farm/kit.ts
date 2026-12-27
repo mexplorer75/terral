@@ -88,6 +88,36 @@ function meshTexture() {
   return t;
 }
 
+const STONE_REPEAT = 2; // metros de muro que cubre la textura
+
+/** Muro de piedra seca: piedras desiguales en hiladas, con la junta oscura. */
+export function stoneWall() {
+  const [nx, ny] = [7, 11];
+  const map = texture(512, 512, (u, v) => {
+    const [x, y] = [u * nx, v * ny];
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    let [first, second, which] = [9, 9, 0];
+    for (let b = -1; b <= 1; b++)
+      for (let a = -2; a <= 2; a++) {
+        const [cx, cy] = [(i + a + nx * 2) % nx, (j + b + ny) % ny];
+        const px = i + a + 0.5 + (hash(cx, cy, 7) - 0.5) * 0.7 + (((j + b + ny) % ny) % 2) * 0.5;
+        const py = j + b + 0.5 + (hash(cx, cy, 8) - 0.5) * 0.45;
+        const d =
+          Math.max(Math.abs(x - px) * 0.95, Math.abs(y - py)) * 0.6 + Math.hypot(x - px, y - py) * 0.4;
+        if (d < first) [second, first, which] = [first, d, hash(cx, cy, 9)];
+        else if (d < second) second = d;
+      }
+    const joint = Math.min(1, Math.max(0, (second - first - 0.03) / 0.13));
+    const rough = noise(u, v, 60, 60, 3) * 0.6 + noise(u, v, 140, 140, 4) * 0.4 - 0.5;
+    const light = (0.3 + 0.7 * joint) * (0.8 + 0.35 * which + rough * 0.3);
+    const warm = hash(Math.round(which * 997), 3, 5);
+    return [168 * light + 12 * warm, 156 * light + 4 * warm, 138 * light, 255];
+  });
+  map.wrapS = RepeatWrapping;
+  map.repeat.setScalar(1 / STONE_REPEAT);
+  return inked(new MeshLambertMaterial({ map }), "stone");
+}
+
 export function makeKit() {
   const road = (surface: Road["surface"]) =>
     inked(

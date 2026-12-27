@@ -1,0 +1,136 @@
+.guide-open {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -14px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--azulete);
+  cursor: pointer;
+}
+.guide-open:hover {
+  background: var(--cal-2);
+}
+.guide-open svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.guide {
+  width: min(560px, calc(100% - 24px));
+  max-height: min(760px, calc(100% - 24px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--cal);
+  color: var(--tinta);
+  box-shadow: var(--sombra);
+}
+.guide::backdrop {
+  background: rgb(18 22 43 / 0.5);
+}
+.guide-page {
+  padding: 0 20px 20px;
+}
+.guide header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 12px;
+  background: var(--cal);
+}
+.guide h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.guide h3 {
+  margin: 14px 0 4px;
+  color: var(--tinta-2);
+  font-size: 15px;
+}
+.guide header button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--cal-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.guide details {
+  border-bottom: 1px solid var(--cal-2);
+}
+.guide summary {
+  padding: 11px 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+.guide details > div {
+  padding: 0 0 14px 18px;
+  line-height: 1.5;
+}
+.guide p,
+.guide ul {
+  margin: 0;
+}
+.guide p + ul,
+.guide svg[role="img"] {
+  margin-top: 6px;
+}
+.guide ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+}
+.guide svg[role="img"] {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  margin-bottom: 12px;
+}
+.guide .soil {
+  fill: #dccbab;
+}
+.guide .before {
+  fill: none;
+  stroke: var(--tinta-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+.guide .wall {
+  stroke: #7a6a55;
+  stroke-width: 6;
+}
+.guide circle {
+  fill: var(--azulete);
+}
+.guide-open circle {
+  fill: none;
+}
+.guide text {
+  fill: var(--tinta);
+  font-size: 12px;
+}
+.guide :focus-visible,
+.guide-open:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+@media (max-width: 400px) {
+  .brand {
+    gap: 6px;
+  }
+  .brand h1 {
+    font-size: 18px;
+  }
+}

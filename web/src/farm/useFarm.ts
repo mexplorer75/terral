@@ -5,6 +5,8 @@ import { getFarm, type Item, type Kind, saveFarm } from "./api";
 import { type Draft, fromDraft, LEAST, movePoint, pointsOf, valid } from "./items";
 
 const PREVIEW = "borrador";
+/** Se cierra tocando su primer punto. */
+export const closes = (kind: Kind) => kind === "balsa" || kind === "valla";
 
 /** Elementos de la finca, que se guardan solos, y lo que se está dibujando o cambiando. */
 export function useFarm(parcelId: number, ring: SceneXZ[], active: boolean) {
@@ -92,7 +94,7 @@ export function useFarm(parcelId: number, ring: SceneXZ[], active: boolean) {
     },
     /** Tocar el primer punto cierra una valla o acaba una balsa. */
     tapPoint: (at: number) => {
-      if (at !== 0 || !draft || draft.points.length < 3 || draft.kind === "camino") return;
+      if (at !== 0 || !draft || draft.points.length < 3 || !closes(draft.kind)) return;
       add({ ...draft, closed: true });
     },
     move: (at: number, p: SceneXZ, gesture: string) => {

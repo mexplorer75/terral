@@ -10,8 +10,8 @@ export type Grid = Pick<Terrain, "x0" | "z0" | "step" | "cols" | "rows">;
  * lo que se apoye aquí ni flota ni se hunde. La altura es la real, en metros sobre el nivel del mar.
  */
 export class HeightField {
-  readonly lowest: number;
-  readonly highest: number;
+  lowest: number;
+  highest: number;
 
   constructor(
     readonly grid: Grid,

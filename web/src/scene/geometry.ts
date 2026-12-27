@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color } from "three";
+import { BufferAttribute, BufferGeometry, Color, Vector3 } from "three";
 import type { SceneXZ } from "../geo/frame";
 import type { HeightField } from "./heightField";
+import { TerracedField } from "./terraces";
 
 /** Superficie del terreno. La textura va de 0 a 1 de borde a borde, con el norte arriba. */
 export function surface(field: HeightField): BufferGeometry {
@@ -37,7 +38,68 @@ export function surface(field: HeightField): BufferGeometry {
   g.setAttribute("uv", new BufferAttribute(uv, 2));
   g.setIndex(new BufferAttribute(index.subarray(0, n), 1));
   g.computeVertexNormals();
+  if (field instanceof TerracedField) {
+    // Las celdas con bancal las dibuja `terraces`. Se quitan al final, para que el resto quede igual de suave.
+    const whole = index.slice(0, n);
+    n = 0;
+    for (let i = 0; i < whole.length; i += 3) {
+      const [a, b, c] = whole.subarray(i, i + 3) as unknown as [number, number, number];
+      const row = Math.min(Math.floor(a / cols), Math.floor(b / cols), Math.floor(c / cols));
+      if (!field.cells.has(row * cols + Math.min(a % cols, b % cols, c % cols))) triangle(a, b, c);
+    }
+    g.setIndex(new BufferAttribute(index.slice(0, n), 1));
+  }
   return g;
+}
+
+/** Celdas con bancal: lo que se pinta como suelo, los taludes y los muros de piedra. `around` es la superficie del resto. */
+export function terraces(field: HeightField, around: BufferGeometry) {
+  if (!(field instanceof TerracedField)) return null;
+  const { x0, z0, step, cols, rows } = field.grid;
+  const smooth = around.getAttribute("normal");
+  type Shape = Record<"position" | "normal" | "uv", number[]>;
+  const empty = (): Shape => ({ position: [], normal: [], uv: [] });
+  const [soil, bank, stone] = [empty(), empty(), empty()];
+  const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (const all of field.cells.values())
+    for (const { corners, part } of all) {
+      const [p, q, r] = corners;
+      a.set(p.x, p.y, p.z);
+      n.crossVectors(b.set(q.x, q.y, q.z).sub(a), c.set(r.x, r.y, r.z).sub(a));
+      if (n.lengthSq() < 1e-14) continue;
+      n.normalize();
+      const to = part === "muro" ? stone : part === "talud" ? bank : soil;
+      for (const v of corners) {
+        to.position.push(v.x, v.y, v.z);
+        if (part === "terreno") {
+          // La misma luz que el terreno de alrededor, para que no se note la costura.
+          const [u, w] = [(v.x - x0) / step, (v.z - z0) / step];
+          const [i, j] = [Math.min(Math.floor(u), cols - 2), Math.min(Math.floor(w), rows - 2)];
+          b.set(0, 0, 0);
+          for (const [di, dj] of [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [1, 1],
+          ] as const)
+            b.addScaledVector(
+              c.fromBufferAttribute(smooth, (j + dj) * cols + i + di),
+              (di ? u - i : 1 - u + i) * (dj ? w - j : 1 - w + j),
+            );
+          to.normal.push(...b.normalize().toArray());
+        } else to.normal.push(n.x, n.y, n.z);
+        // El muro, en metros: a lo largo y hacia arriba. El suelo, como el resto de la foto.
+        if (part === "muro") to.uv.push(Math.abs(n.x) > Math.abs(n.z) ? v.z : v.x, v.y);
+        else to.uv.push((v.x - x0) / (step * (cols - 1)), 1 - (v.z - z0) / (step * (rows - 1)));
+      }
+    }
+  return [soil, bank, stone].map(({ position, normal, uv }) => {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+    g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+    return g;
+  }) as [soil: BufferGeometry, bank: BufferGeometry, stone: BufferGeometry];
 }
 
 const TOPSOIL = new Color("#a99580");

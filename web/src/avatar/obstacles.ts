@@ -149,7 +149,7 @@ export function placeOf(field: HeightField, trees: SceneTree[], items: Item[]): 
     } else if (i.kind === "balsa") {
       const { foot, rim } = pondFoot(i, ground);
       solids.push(block(foot, rim));
-    } else {
+    } else if (i.kind === "caseta") {
       const a = (i.angle_deg * Math.PI) / 180;
       const corners = [
         [-1, -1],

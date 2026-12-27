@@ -36,7 +36,7 @@ vista que había. Anda a 1,5 m/s y corre a 4,5 m/s.
 - **Balsas**, hasta el pie del talud: no se sube al borde.
 - El final del terreno. La linde no para.
 
-No hay límite de pendiente: sube cualquier bancal. Si se ocultan los árboles, tampoco estorban.
+No hay límite de pendiente: el muro de un bancal se sube o se baja de un salto. Si se ocultan los árboles, tampoco estorban.
 
 ## Qué es real y qué no
 

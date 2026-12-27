@@ -36,7 +36,16 @@ export interface Fence {
   closed: boolean;
   height_m: number;
 }
-export type Item = Road | Pond | Hut | Fence;
+export interface Terrace {
+  kind: "bancal";
+  id: string;
+  /** El borde del bancal: ahí va el muro, y el terreno queda llano a los dos lados. */
+  points: SceneXZ[];
+  edge: "muro" | "talud";
+  /** Del muro. `null`: el que haga falta para que quede llano hasta la línea siguiente. */
+  height_m: number | null;
+}
+export type Item = Road | Pond | Hut | Fence | Terrace;
 export type Kind = Item["kind"];
 
 export const getFarm = (parcelId: number, signal: AbortSignal) =>

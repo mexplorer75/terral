@@ -9,8 +9,9 @@ export const LABEL: Record<Kind, string> = {
   balsa: "Balsa",
   caseta: "Caseta",
   valla: "Valla",
+  bancal: "Bancal",
 };
-export const LEAST: Record<Kind, number> = { camino: 2, balsa: 3, caseta: 1, valla: 2 };
+export const LEAST: Record<Kind, number> = { camino: 2, balsa: 3, caseta: 1, valla: 2, bancal: 2 };
 
 type Shaped<K extends Kind> = Extract<Item, { kind: K }>;
 type Options<K extends Kind> = Omit<Shaped<K>, "id" | "points" | "closed" | "x" | "z">;
@@ -19,6 +20,7 @@ const DEFAULTS: { [K in Kind]: Options<K> } = {
   balsa: { kind: "balsa", height_m: 0.6, edge: "lamina" },
   caseta: { kind: "caseta", width_m: 4, length_m: 6, height_m: 2.6, angle_deg: 0, roof: "teja" },
   valla: { kind: "valla", height_m: 2 },
+  bancal: { kind: "bancal", edge: "muro", height_m: null },
 };
 
 /** Lo que se está dibujando. */
@@ -83,10 +85,10 @@ const near = ([px, pz]: SceneXZ, [ax, az]: SceneXZ, [bx, bz]: SceneXZ) => {
   return Math.hypot(px - ax - dx * t, pz - az - dz * t);
 };
 
-/** Dice si un punto queda ocupado por algo construido: ahí no puede haber un árbol. Las vallas no ocupan. */
+/** Dice si un punto queda ocupado por algo construido: ahí no puede haber un árbol. Las vallas y los bancales no ocupan. */
 export function occupied(items: Item[]): (x: number, z: number) => boolean {
   const zones = items.flatMap((i) => {
-    if (i.kind === "valla") return [];
+    if (i.kind === "valla" || i.kind === "bancal") return [];
     const margin =
       i.kind === "camino" ? i.width_m / 2 : i.kind === "balsa" ? 1.2 : Math.hypot(i.width_m, i.length_m) / 2;
     const p = pointsOf(i);

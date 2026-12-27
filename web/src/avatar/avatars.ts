@@ -46,7 +46,8 @@ export const AVATARS: Record<Who, { label: string; make: () => Avatar }> = {
           const [sin, cos] = [Math.sin(w.heading), Math.cos(w.heading)];
           strike(f, w.phase, w.pace, (ahead, side) => {
             const y = place.floor(w.x + side * cos + ahead * sin, w.z - side * sin + ahead * cos);
-            return Number.isNaN(y) ? 0 : y - w.y;
+            // Junto a un muro el otro pie no baja hasta abajo.
+            return Number.isNaN(y) ? 0 : MathUtils.clamp(y - w.y, -0.5, 0.5);
           });
         },
         dispose: f.dispose,

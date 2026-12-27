@@ -4,12 +4,14 @@ import type { Item, Kind } from "./api";
 import { LABEL, sizeOf } from "./items";
 import type { FarmState } from "./useFarm";
 
-const KINDS: Kind[] = ["camino", "balsa", "caseta", "valla"];
+const KINDS: Kind[] = ["camino", "balsa", "caseta", "valla", "bancal"];
 const HINTS: Record<Kind, string> = {
   camino: "Toca el suelo a lo largo del camino, de punta a punta.",
   balsa: "Toca el borde de la balsa, punto a punto.",
   caseta: "Toca el centro de la caseta.",
   valla: "Toca el suelo por donde va la valla. Para cerrarla, toca el primer punto.",
+  bancal:
+    "Dibuja una línea a lo largo del borde del bancal: ahí irá el muro, con el terreno llano arriba y abajo.",
 };
 
 type Slider = [label: string, key: string, min: number, max: number, step: number, unit: string];
@@ -23,6 +25,8 @@ const SLIDERS: Record<Kind, Slider[]> = {
     ["Giro", "angle_deg", 0, 360, 1, "°"],
   ],
   valla: [["Alto", "height_m", 0.5, 3, 0.1, " m"]],
+  // En el cero, el alto sale solo.
+  bancal: [["Alto", "height_m", 0, 6, 0.1, " m"]],
 };
 const CHOICES: Partial<Record<Kind, [key: string, options: [value: string, label: string][]]>> = {
   camino: [
@@ -46,6 +50,13 @@ const CHOICES: Partial<Record<Kind, [key: string, options: [value: string, label
       ["teja", "Teja"],
       ["chapa", "Chapa"],
       ["plana", "Plana"],
+    ],
+  ],
+  bancal: [
+    "edge",
+    [
+      ["muro", "Muro"],
+      ["talud", "Talud"],
     ],
   ],
 };
@@ -168,6 +179,8 @@ function List({ farm }: { farm: FarmState }) {
   );
 }
 
+const zero = (i: Item, unit: string) => (i.kind === "bancal" ? "Auto" : `0${unit}`);
+
 function Chosen({ farm, item }: { farm: FarmState; item: Item }) {
   const values = item as unknown as Record<string, number | string>;
   const [key, options] = CHOICES[item.kind] ?? ["", []];
@@ -200,16 +213,20 @@ function Chosen({ farm, item }: { farm: FarmState; item: Item }) {
           <label key={field} className="slider">
             <span>{label}</span>
             <span className="value">
-              {formatDecimal(values[field] as number, 1)}
-              {unit}
+              {values[field] ? `${formatDecimal(values[field] as number, 1)}${unit}` : zero(item, unit)}
             </span>
             <input
               type="range"
               min={min}
               max={max}
               step={step}
-              value={values[field]}
-              onChange={(e) => farm.change({ [field]: e.target.valueAsNumber }, `${field}-${item.id}`)}
+              value={values[field] ?? 0}
+              onChange={(e) =>
+                farm.change(
+                  { [field]: e.target.valueAsNumber || (item.kind === "bancal" ? null : 0) },
+                  `${field}-${item.id}`,
+                )
+              }
             />
           </label>
         ))}
