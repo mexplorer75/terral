@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from terral import terrain
+from terral import cache
 from terral.db import session
 from terral.parcels.geometry import InvalidBoundary, Measures, clean_ring, measure
 from terral.parcels.models import Boundary, Parcel, ParcelCreate, ParcelOut, ParcelUpdate, now
@@ -72,4 +72,4 @@ def update_parcel(parcel_id: int, body: ParcelUpdate, db: Db) -> ParcelOut:
 def delete_parcel(parcel_id: int, db: Db) -> None:
     db.delete(get_parcel(db, parcel_id))
     db.commit()
-    terrain.forget(parcel_id)
+    cache.forget(parcel_id)

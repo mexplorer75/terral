@@ -9,11 +9,8 @@ El dato original tiene celdas de 5 m. El paso de 2,5 m no añade detalle: solo e
 
 from __future__ import annotations
 
-import hashlib
-import os
-import tempfile
+import io
 from dataclasses import dataclass
-from pathlib import Path
 
 import httpx
 import numpy as np
@@ -21,7 +18,7 @@ import shapely
 from numpy.typing import NDArray
 from pyproj import Transformer
 
-from terral import db
+from terral import cache
 from terral.geo.frame import LocalFrame
 from terral.ign import asc
 from terral.ign.coverages import Coverage, fetch_grid, terrain_for
@@ -44,6 +41,10 @@ class Layout:
     z0: float
     cols: int
     rows: int
+
+    @property
+    def size_m(self) -> tuple[float, float]:
+        return (self.cols - 1) * STEP, (self.rows - 1) * STEP
 
     @property
     def x(self) -> NDArray[np.float64]:
@@ -77,15 +78,20 @@ def resample(grid: asc.Grid, x: NDArray, y: NDArray) -> NDArray[np.float32]:
     return np.where(inside, grid.sample(x, y), np.nan).astype(np.float32)
 
 
-def _download(client: httpx.Client, frame: LocalFrame, layout: Layout, coverage: Coverage) -> NDArray[np.float32]:
-    xx, zz = np.meshgrid(layout.x, layout.z)
-    lonlat = frame.to_lonlat(np.column_stack([xx.ravel(), zz.ravel()]))
+def to_utm(frame: LocalFrame, coverage: Coverage, xz: NDArray[np.float64]) -> tuple[NDArray, NDArray]:
+    """De metros de escena a (este, norte) del EPSG en que sirve el IGN."""
+    lonlat = frame.to_lonlat(xz)
     utm = Transformer.from_crs(
         "+proj=longlat +ellps=GRS80 +no_defs",
         f"+proj=utm +zone={_UTM_ZONE[coverage.epsg]} +ellps=GRS80 +units=m +no_defs",
         always_xy=True,
     )
-    e, n = utm.transform(lonlat[:, 0], lonlat[:, 1])
+    return utm.transform(lonlat[:, 0], lonlat[:, 1])
+
+
+def _download(client: httpx.Client, frame: LocalFrame, layout: Layout, coverage: Coverage) -> NDArray[np.float32]:
+    xx, zz = np.meshgrid(layout.x, layout.z)
+    e, n = to_utm(frame, coverage, np.column_stack([xx.ravel(), zz.ravel()]))
     cell = coverage.cell  # una celda más por lado, para interpolar en los bordes
     try:
         grid = fetch_grid(client, coverage, (e.min() - cell, n.min() - cell, e.max() + cell, n.max() + cell))
@@ -94,19 +100,14 @@ def _download(client: httpx.Client, frame: LocalFrame, layout: Layout, coverage:
     return resample(grid, e, n).reshape(layout.rows, layout.cols)
 
 
-def _folder() -> Path:
-    return db.data_dir() / "terrain"
-
-
 def load(client: httpx.Client, parcel_id: int, ring: list[list[float]], origin: tuple[float, float]) -> Terrain:
     """Relieve de la parcela, de disco si ya se descargó para este mismo contorno."""
     frame = LocalFrame(*origin)
     layout = layout_for(frame.to_scene(ring))
     coverage = terrain_for(origin[1])
-    key = hashlib.sha256(repr((_VERSION, STEP, coverage, origin, layout)).encode()).hexdigest()[:16]
-    path = _folder() / f"{parcel_id}-{key}.npy"
+    key = cache.key_for(_VERSION, STEP, coverage, origin, layout)
     try:
-        y = np.load(path)
+        y = np.load(cache.path("terrain", parcel_id, key))
         if y.shape == (layout.rows, layout.cols):
             return Terrain(layout, y, coverage, key)
     except (OSError, ValueError, EOFError):
@@ -114,27 +115,10 @@ def load(client: httpx.Client, parcel_id: int, ring: list[list[float]], origin: 
     y = _download(client, frame, layout, coverage)
     if np.isnan(y).all():
         raise TerrainError("sin datos en esa zona")
-    forget(parcel_id)
-    _write(path, y)
+    raw = io.BytesIO()
+    np.save(raw, y)
+    cache.write("terrain", parcel_id, key, raw.getvalue())
     return Terrain(layout, y, coverage, key)
-
-
-def _write(path: Path, y: NDArray[np.float32]) -> None:
-    """Escribe aparte y renombra: nadie lee un fichero a medias."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "wb") as f:
-            np.save(f, y)
-        os.replace(name, path)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise
-
-
-def forget(parcel_id: int) -> None:
-    for old in _folder().glob(f"{parcel_id}-*.npy"):
-        old.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)

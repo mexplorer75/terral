@@ -18,6 +18,10 @@ ORTHO_URL = "https://www.ign.es/wms-inspire/pnoa-ma"
 ORTHO_MAX_PX = 4096  # MaxWidth / MaxHeight del WMS
 
 
+class OrthoError(RuntimeError):
+    """El WMS no ha devuelto una imagen."""
+
+
 @dataclass(frozen=True)
 class Coverage:
     url: str
@@ -95,7 +99,7 @@ def fetch_ortho(client: httpx.Client, bbox: BBox, epsg: int, width: int, height:
     r.raise_for_status()
     # El WMS contesta 200 con un XML cuando algo va mal.
     if not r.content.startswith(b"\xff\xd8"):
-        raise RuntimeError(f"El WMS no ha devuelto una imagen: {r.text[:200]!r}")
+        raise OrthoError(f"El WMS no ha devuelto una imagen: {r.text[:200]!r}")
     return r.content
 
 

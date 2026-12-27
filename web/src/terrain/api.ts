@@ -12,6 +12,8 @@ export interface Terrain {
   relief: { lowest_m: number; highest_m: number; slope_pct: number } | null;
   source_cell_m: number;
   attribution: string;
+  /** Foto que cubre justo la rejilla, con el norte arriba: `/ortho/{key}`. */
+  ortho: { key: string; width: number; height: number };
 }
 
 export const getTerrain = (parcelId: number, signal: AbortSignal) =>

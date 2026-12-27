@@ -4,7 +4,7 @@
 ortofoto, recarga la página y todo sigue ahí.
 
 Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, identidad visual inicial y los
-**pasos 1 a 4** (guardar, dibujar, buscar y relieve). Siguiente en la lista: el paso 5, la ortofoto.
+**pasos 1 a 5** (guardar, dibujar, buscar, relieve y ortofoto). Siguiente en la lista: el paso 6, la escena.
 
 | Paso | Qué se construye | Se acepta cuando |
 |---|---|---|
@@ -12,7 +12,7 @@ Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, 
 | 2. Dibujo ✓ | Poner, mover, insertar y quitar vértices; deshacer; medidas en vivo; ratón, táctil y teclado | Al guardar y recargar, los vértices no se mueven más de 1 cm |
 | 3. Búsqueda ✓ | Pueblo, vía, dirección o código postal con CartoCiudad; referencia catastral con el Catastro; coordenadas | «Motril» lleva a Motril. `candidates` devuelve 0,0: la posición sale de `find` |
 | 4. Relieve ✓ | El servidor remuestrea el MDT a una rejilla del marco local, con caché en disco | Los vértices coinciden con el MDT interpolado; un fallo del IGN da un error claro |
-| 5. Ortofoto | Foto remuestreada al mismo marco local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
+| 5. Ortofoto ✓ | Foto remuestreada al mismo marco local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
 | 6. Escena | Malla, corte por el contorno con faldón, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
 | 7. Mapa y 3D | Cambio de vista con transición, sin recargar la escena | Ida y vuelta conserva parcela y cámara |
 | 8. Cierre | Errores, carga progresiva, móvil y prueba de extremo a extremo | Se cumple la definición de arriba en tres parcelas: llana, en ladera y en Canarias |
@@ -40,11 +40,18 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 
 ## Notas del paso 4
 
-- Una sola rejilla por parcela en vez de las teselas y niveles previstos: con 1 km de lado como máximo y 50 m de margen son menos de 200 000 puntos (unos 800 kB), y no hay bordes que casar. La ortofoto sí puede necesitar teselas.
+- Una sola rejilla por parcela en vez de las teselas y niveles previstos: con 1 km de lado como máximo y 50 m de margen son menos de 200 000 puntos (unos 800 kB), y no hay bordes que casar.
 - Paso de 2,5 m. El dato del IGN es de 5 m; el paso menor no añade detalle, solo evita perderlo al girar la malla: error medio de 1 a 2 cm, frente a 3-7 cm con paso de 5 m. En roturas bruscas de pendiente puede llegar a 1 m (Tenerife).
 - Donde el IGN no tiene dato queda `NaN`, y no se dan altitud ni pendiente si falta algo dentro del contorno. En el mar el IGN devuelve 0.
 - Se guarda en `data/terrain/`. Cambia de clave con el contorno; al editar o borrar se elimina el anterior.
 - La pendiente es la media del terreno de 5 m: no recoge muros ni escalones de bancal.
+
+## Notas del paso 5
+
+- Una sola imagen por parcela, a 25 cm por píxel. Cubre justo la rejilla del relieve, así que la textura va de 0 a 1 de lado a lado. Con más de 1024 m de lado (margen incluido) baja a unos 27 cm para no pasar de 4096 px, el máximo que admite casi cualquier gráfica.
+- Comparada con la misma foto pedida en la proyección del mapa web: 0 píxeles de desplazamiento en tres puntos de Motril, tres de Menorca y tres de Tenerife. La medida distingue hasta 25 cm. Dice que coincide con el mapa, no cuánto se equivoca la foto original.
+- Medido: 0,7 s y 770 kB en una parcela de 3,5 ha; 4,4 s, 4,8 MB y unos 350 MB de memoria en el servidor en la más grande. En la gráfica, la mayor ocupa unos 90 MB: vigilarlo en móviles.
+- Se descarga al pedirla, no al abrir la ficha, y se guarda en `data/ortho/` hasta que cambie el contorno. Si el IGN renueva la foto, no se entera: hay que borrar esa carpeta.
 
 ## Objetivos de rendimiento
 
@@ -61,6 +68,6 @@ Son metas por medir, no resultados:
 | `POST /api/parcels`, `GET`, `PATCH`, `DELETE /api/parcels/{id}` | Parcelas; fija el origen local al crear |
 | `GET /api/parcels/{id}/terrain` ✓ | Rejilla, clave, fuente y resumen (altitud y pendiente) |
 | `GET /api/parcels/{id}/terrain/{clave}` ✓ | Alturas `float32` |
-| `GET /api/parcels/{id}/ortho/…` | Ortofoto en el mismo marco; se define en el paso 5 |
+| `GET /api/parcels/{id}/ortho/{clave}` ✓ | Ortofoto JPEG que cubre justo la rejilla del relieve |
 
 Quedan fuera de esta fase árboles, sensores, avatares, invernaderos y cuentas de usuario.

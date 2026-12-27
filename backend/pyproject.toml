@@ -12,6 +12,7 @@ dependencies = [
   "pyproj>=3.8,<4",
   "sqlmodel>=0.0.53,<0.1",
   "shapely>=2.2,<3",
+  "pillow>=11",
 ]
 
 [dependency-groups]
