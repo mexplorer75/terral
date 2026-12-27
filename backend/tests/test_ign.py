@@ -51,6 +51,10 @@ def test_pide_asc_alineado_a_la_malla():
     assert seen == {"subset": ["x(100.0,110.0)", "y(200.0,210.0)"], "format": "application/asc"}
 
 
+def test_la_malla_de_canarias_empieza_a_mitad_de_celda():
+    assert coverages.snap((101, 203, 108, 207), coverages.TERRAIN_CANARIAS) == (97.5, 202.5, 112.5, 207.5)
+
+
 def test_el_wms_puede_fallar_con_un_200():
     with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, text="<Error/>"))) as c:
         with pytest.raises(RuntimeError):
@@ -66,7 +70,7 @@ def test_el_wms_puede_fallar_con_un_200():
 def test_ign_en_vivo(coverage, bbox):
     with coverages.new_client() as c:
         g = coverages.fetch_grid(c, coverage, bbox)
-        assert g.bbox == pytest.approx(coverages.snap(bbox, coverage.cell))
+        assert g.bbox == pytest.approx(coverages.snap(bbox, coverage))
         assert np.isfinite(g.z).all()
         assert (g.z % 1 > 0).any(), "alturas redondeadas al metro"
         jpg = coverages.fetch_ortho(c, g.bbox, g.epsg, 256, 256)

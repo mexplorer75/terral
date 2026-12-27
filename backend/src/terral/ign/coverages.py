@@ -24,13 +24,15 @@ class Coverage:
     id: str
     epsg: int
     cell: float
+    offset: float = 0.0  # dónde empieza la malla, en metros respecto a los múltiplos de ``cell``
 
 
 _MDT = "https://servicios.idee.es/wcs-inspire/mdt"
 _MDS = "https://wcs-mds.idee.es/mds"
 
 TERRAIN = Coverage(_MDT, "Elevacion25830_5", 25830, 5.0)
-TERRAIN_CANARIAS = Coverage(_MDT, "Elevacion4083_5", 4083, 5.0)
+TERRAIN_CANARIAS = Coverage(_MDT, "Elevacion4083_5", 4083, 5.0, offset=2.5)
+# Su celda real mide 2,502 m: al pedirla a 2,5 el IGN toma la vecina más próxima (hasta ~1,3 m de error).
 # Altura de la vegetación sobre el suelo, LiDAR de 1.ª cobertura: puede ser más antigua que la ortofoto.
 VEGETATION = Coverage(_MDS, "mdsn_v025", 25830, 2.5)
 
@@ -39,21 +41,22 @@ def terrain_for(lat: float) -> Coverage:
     return TERRAIN_CANARIAS if lat < 30 else TERRAIN
 
 
-def snap(bbox: BBox, cell: float) -> BBox:
-    """Agranda la caja hasta la malla del producto: así el servidor no remuestrea."""
+def snap(bbox: BBox, coverage: Coverage) -> BBox:
+    """Agranda la caja hasta los bordes de celda: fuera de ellos el IGN desplaza el relieve sin avisar."""
+    cell, o = coverage.cell, coverage.offset
     w, s, e, n = bbox
     if not (w < e and s < n):
         raise ValueError("Caja vacía: hace falta oeste < este y sur < norte")
     return (
-        math.floor(w / cell) * cell,
-        math.floor(s / cell) * cell,
-        math.ceil(e / cell) * cell,
-        math.ceil(n / cell) * cell,
+        math.floor((w - o) / cell) * cell + o,
+        math.floor((s - o) / cell) * cell + o,
+        math.ceil((e - o) / cell) * cell + o,
+        math.ceil((n - o) / cell) * cell + o,
     )
 
 
 def fetch_grid(client: httpx.Client, coverage: Coverage, bbox: BBox) -> asc.Grid:
-    w, s, e, n = snap(bbox, coverage.cell)
+    w, s, e, n = snap(bbox, coverage)
     r = client.get(
         coverage.url,
         params=[
