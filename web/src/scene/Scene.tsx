@@ -5,6 +5,9 @@ import type { Texture } from "three";
 import { localFrame } from "../geo/frame";
 import type { Parcel } from "../parcels/api";
 import { getHeights, getPhoto, getTerrain, type Terrain } from "../terrain/api";
+import { getTrees, type Tree } from "../trees/api";
+import { Trees } from "../trees/Trees";
+import { TreesPanel } from "../trees/TreesPanel";
 import { type CameraApi, CameraRig, NEAR } from "./CameraRig";
 import { Ground } from "./Ground";
 import { HeightField } from "./heightField";
@@ -65,6 +68,10 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   const [waited, setWaited] = useState(false);
   const [visible, setVisible] = useState(false);
   const root = useRef<HTMLElement>(null);
+  const [trees, setTrees] = useState<Tree[] | null>(null);
+  const [treesError, setTreesError] = useState<string | null>(null);
+  const [treesAttempt, setTreesAttempt] = useState(0);
+  const [showTrees, setShowTrees] = useState(true);
 
   const frame = useMemo(() => localFrame(parcel.origin), [parcel]);
   const ring = useMemo(() => parcel.boundary.coordinates[0].map((p) => frame.toScene(p)), [parcel, frame]);
@@ -114,6 +121,19 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
       setWaited(false);
     };
   }, [parcel, ring, world, photoAttempt]);
+
+  // Se buscan en la foto: se piden cuando el servidor ya la tiene. Mientras, la escena se puede recorrer.
+  const hasPhoto = photo !== null;
+  useEffect(() => {
+    if (!hasPhoto) return;
+    const ctl = new AbortController();
+    setTrees(null);
+    setTreesError(null);
+    getTrees(parcel.id, ctl.signal).then(setTrees, (e: Error) => {
+      if (!ctl.signal.aborted) setTreesError(e.message);
+    });
+    return () => ctl.abort();
+  }, [parcel, hasPhoto, treesAttempt]);
 
   const ready = photo !== null || error !== null || waited;
   useEffect(() => {
@@ -168,6 +188,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
         {world && (
           <>
             <Content field={world.field} ring={ring} photo={photo} />
+            {trees && showTrees && hasPhoto && <Trees trees={trees} field={world.field} />}
             <CameraRig field={world.field} ring={ring} needle={needle} onReady={setCamera} />
           </>
         )}
@@ -189,6 +210,15 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
             <p className="muted" role="status">
               {status}
             </p>
+          )}
+          {hasPhoto && (
+            <TreesPanel
+              trees={trees}
+              error={treesError}
+              shown={showTrees}
+              onShow={setShowTrees}
+              onRetry={() => setTreesAttempt((n) => n + 1)}
+            />
           )}
           <button type="button" className="primary" onClick={onClose}>
             Volver al mapa

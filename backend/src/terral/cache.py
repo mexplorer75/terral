@@ -13,7 +13,7 @@ from pathlib import Path
 
 from terral import db
 
-KINDS = {"terrain": "npy", "ortho": "jpg"}
+KINDS = {"terrain": "npy", "ortho": "jpg", "trees": "json"}
 
 
 def key_for(*parts: object) -> str:

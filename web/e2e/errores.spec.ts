@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { button, canvas3d, expect, in3d, saveFromCadastre, TILE, test } from "./ayuda";
+import { button, canvas3d, expect, in3d, saveFromCadastre, TILE, test, treesBox } from "./ayuda";
 
 const REF = "18142A01800047";
 const fail = (page: Page, url: string | RegExp, detail: string) =>
@@ -46,6 +46,17 @@ test("si falla el relieve o la foto, se explica y se reintenta", async ({ page }
   await button(page, "Reintentar").click();
   await in3d(page);
   await expect(panel.getByRole("alert")).toHaveCount(0);
+});
+
+test("si fallan los árboles, el terreno se ve igual y se pueden volver a buscar", async ({ page }, info) => {
+  await saveFromCadastre(page, REF, `Sin árboles ${info.project.name}`);
+  await fail(page, /\/trees$/, "Sin árboles");
+  await button(page, "Ver en 3D").click();
+  await in3d(page);
+  await expect(page.locator(".trees").getByRole("alert")).toHaveText("Sin árboles");
+  await page.unroute(/\/trees$/);
+  await button(page, "Buscar los árboles otra vez").click();
+  await expect(treesBox(page)).toBeChecked();
 });
 
 test("si el IGN no sirve el mapa, avisa y se recupera", async ({ page }) => {

@@ -1,4 +1,4 @@
-"""Relieve y foto de una parcela guardada: descripción en JSON, alturas en binario y foto en JPEG."""
+"""Relieve, foto y árboles de una parcela guardada."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
-from terral import ortho, terrain
+from terral import ortho, terrain, trees
 from terral.geo.frame import LocalFrame
 from terral.ign.coverages import new_client
 from terral.parcels.models import Parcel
@@ -50,6 +50,20 @@ class TerrainOut(BaseModel):
     relief: ReliefOut | None
     source_cell_m: float
     ortho: OrthoOut
+    attribution: Literal["CC BY 4.0 scne.es"] = "CC BY 4.0 scne.es"
+
+
+class TreeOut(BaseModel):
+    x: float  # metros de escena, en el centro de la copa
+    z: float
+    radius_m: float
+    height_m: float
+    measured: bool  # altura del LiDAR; si no, estimada por el ancho de la copa
+    color: str
+
+
+class TreesOut(BaseModel):
+    trees: list[TreeOut]
     attribution: Literal["CC BY 4.0 scne.es"] = "CC BY 4.0 scne.es"
 
 
@@ -120,3 +134,15 @@ def photo(key: str, p: Saved, c: Client) -> Response:
     except ortho.OrthoError as e:
         raise HTTPException(502, "El IGN no ha dado la foto de esta parcela. Vuelve a intentarlo.") from e
     return Response(image, media_type="image/jpeg", headers=FOREVER)
+
+
+@router.get("/trees")
+def crowns(p: Saved, c: Client) -> TreesOut:
+    """Árboles vistos en la foto. La primera vez tarda unos segundos: hay que buscarlos."""
+    origin = (p.origin_lon, p.origin_lat)
+    ring = LocalFrame(*origin).to_scene(p.ring)
+    try:
+        found = trees.load(c, p.id, ortho.plan(p.ring, origin), ring)
+    except (ortho.OrthoError, trees.TreesError) as e:
+        raise HTTPException(502, "No se han podido buscar los árboles. Vuelve a intentarlo.") from e
+    return TreesOut(trees=[TreeOut(**asdict(t)) for t in found])

@@ -1,4 +1,4 @@
-import { button, expect, in3d, saveFromCadastre, test } from "./ayuda";
+import { button, expect, in3d, saveFromCadastre, test, treesBox } from "./ayuda";
 
 /** Con el IGN y el Catastro de verdad: `npm run e2e:real`. */
 const PARCELS = [
@@ -21,6 +21,8 @@ for (const { kind, ref, where, slope } of PARCELS) {
     await button(page, "Ver en 3D").click();
     await in3d(page);
     await expect(page.locator(".scene").getByRole("alert")).toHaveCount(0);
+    await expect(treesBox(page)).toBeChecked({ timeout: 30_000 });
+    await page.waitForTimeout(1000);
     await page.screenshot({ path: `e2e/capturas/${info.project.name}-${kind}-3d.jpg`, quality: 80 });
 
     await page.reload();

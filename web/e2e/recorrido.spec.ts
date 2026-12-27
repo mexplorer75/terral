@@ -1,4 +1,15 @@
-import { button, canvas3d, expect, in3d, saveFromCadastre, search, settledBox, steady, test } from "./ayuda";
+import {
+  button,
+  canvas3d,
+  expect,
+  in3d,
+  saveFromCadastre,
+  search,
+  settledBox,
+  steady,
+  test,
+  treesBox,
+} from "./ayuda";
 
 test("buscar, dibujar, guardar, ver en 3D, volver y recargar", async ({ page, isMobile }, info) => {
   const name = `Bancal ${info.project.name}`;
@@ -127,4 +138,22 @@ test("el panel no crece sobre la parcela cuando llega el relieve", async ({ page
   await expect(page.getByText("Pendiente media")).toBeVisible();
   const after = (await panel.boundingBox())?.y ?? 0;
   expect(Math.abs(after - before)).toBeLessThanOrEqual(4);
+});
+
+test("los árboles de la foto aparecen en 3D y se pueden quitar", async ({ page }, info) => {
+  await saveFromCadastre(page, "18142A01800047", `Árboles ${info.project.name}`);
+  await button(page, "Ver en 3D").click();
+  await in3d(page);
+  await expect(treesBox(page)).toBeChecked();
+  // La foto de prueba tiene un árbol cada 12 m.
+  const count = Number.parseInt(await page.locator(".trees label").innerText(), 10);
+  expect(count).toBeGreaterThan(20);
+  await page.waitForTimeout(500);
+  const withTrees = await canvas3d(page).screenshot();
+  await treesBox(page).uncheck();
+  await page.waitForTimeout(500);
+  expect((await canvas3d(page).screenshot()).equals(withTrees)).toBe(false);
+  await treesBox(page).check();
+  await page.waitForTimeout(500);
+  await expect(treesBox(page)).toBeChecked();
 });

@@ -38,16 +38,23 @@ def relief(q) -> httpx.Response:
     return httpx.Response(200, text=head + " ".join(f"{v:.2f}" for v in z.ravel()))
 
 
+def vegetation(q) -> httpx.Response:
+    """Todo a 4 m de altura."""
+    (w, e), (s, n) = (map(float, re.findall(r"-?[\d.]+", v[1:])) for v in q.get_list("SUBSET"))
+    cols, rows = round((e - w) / 2.5), round((n - s) / 2.5)
+    head = f"ncols {cols}\nnrows {rows}\nxllcorner {w}\nyllcorner {s}\ncellsize 2.5\n"
+    return httpx.Response(200, text=head + "4 " * (cols * rows))
+
+
 def photo(q) -> httpx.Response:
-    """Cuadros de 10 m de dos verdes, con una franja ocre."""
+    """Tierra ocre con un árbol cada 12 m."""
     w, s, e, n = map(float, q["BBOX"].split(","))
     x = np.linspace(w, e, int(q["WIDTH"]), endpoint=False)
     y = np.linspace(n, s, int(q["HEIGHT"]), endpoint=False)
-    board = (x[None, :] // 10 + y[:, None] // 10) % 2 == 0
-    rgb = np.where(board[..., None], (92, 122, 66), (134, 150, 92)).astype(np.uint8)
-    rgb[:, x % 60 < 6] = (196, 164, 118)
+    crown = np.hypot((x[None, :] % 12) - 6, (y[:, None] % 12) - 6) < 2
+    rgb = np.where(crown[..., None], (70, 90, 55), (190, 165, 130)).astype(np.uint8)
     out = io.BytesIO()
-    Image.fromarray(rgb).save(out, "JPEG", quality=80)
+    Image.fromarray(rgb).save(out, "JPEG", quality=90)
     return httpx.Response(200, content=out.getvalue())
 
 
@@ -65,6 +72,8 @@ def outline() -> httpx.Response:
 
 def public_services(request: httpx.Request) -> httpx.Response:
     url, q = str(request.url), request.url.params
+    if q.get("CoverageId") == coverages.VEGETATION.id:
+        return vegetation(q)
     if "SUBSET" in q:
         return relief(q)
     if "BBOX" in q:
