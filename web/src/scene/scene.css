@@ -1,0 +1,91 @@
+.scene {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: #dfe9f3;
+}
+.scene canvas {
+  cursor: grab;
+}
+.scene canvas:active {
+  cursor: grabbing;
+}
+.compass,
+.scene-help,
+.scene-source {
+  position: absolute;
+  margin: 0;
+}
+.compass,
+.scene-help {
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--cal);
+  color: var(--tinta);
+  box-shadow: var(--sombra);
+}
+.scene .panel {
+  width: 240px;
+}
+.compass {
+  top: var(--hueco);
+  right: var(--hueco);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  cursor: pointer;
+}
+.compass svg {
+  width: 40px;
+  height: 40px;
+}
+.to-north {
+  fill: var(--almagre);
+}
+.to-south {
+  fill: #a9afc4;
+}
+.scene-help {
+  bottom: var(--hueco);
+  left: var(--hueco);
+  max-width: min(440px, calc(100% - 32px));
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.scene-source {
+  right: 0;
+  bottom: 0;
+  padding: 2px 6px;
+  background: rgb(251 252 254 / 0.8);
+  font-size: 12px;
+}
+.with-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .with-mouse {
+    display: none;
+  }
+  .with-touch {
+    display: inline;
+  }
+}
+@media (max-width: 700px) {
+  .scene .panel {
+    top: 72px;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    max-width: calc(100% - 16px);
+    padding: 12px;
+  }
+  .compass {
+    right: 8px;
+  }
+  .scene-help {
+    bottom: 32px;
+    left: 8px;
+  }
+}

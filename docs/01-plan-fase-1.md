@@ -4,7 +4,7 @@
 ortofoto, recarga la página y todo sigue ahí.
 
 Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, identidad visual inicial y los
-**pasos 1 a 5** (guardar, dibujar, buscar, relieve y ortofoto). Siguiente en la lista: el paso 6, la escena.
+**pasos 1 a 6** (guardar, dibujar, buscar, relieve, ortofoto y escena). Siguiente en la lista: el paso 7, unir mapa y 3D.
 
 | Paso | Qué se construye | Se acepta cuando |
 |---|---|---|
@@ -13,7 +13,7 @@ Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, 
 | 3. Búsqueda ✓ | Pueblo, vía, dirección o código postal con CartoCiudad; referencia catastral con el Catastro; coordenadas | «Motril» lleva a Motril. `candidates` devuelve 0,0: la posición sale de `find` |
 | 4. Relieve ✓ | El servidor remuestrea el MDT a una rejilla del marco local, con caché en disco | Los vértices coinciden con el MDT interpolado; un fallo del IGN da un error claro |
 | 5. Ortofoto ✓ | Foto remuestreada al mismo marco local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
-| 6. Escena | Malla, corte por el contorno con faldón, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
+| 6. Escena ✓ | Malla con 50 m de alrededor atenuados, bloque de tierra, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
 | 7. Mapa y 3D | Cambio de vista con transición, sin recargar la escena | Ida y vuelta conserva parcela y cámara |
 | 8. Cierre | Errores, carga progresiva, móvil y prueba de extremo a extremo | Se cumple la definición de arriba en tres parcelas: llana, en ladera y en Canarias |
 
@@ -52,6 +52,17 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - Comparada con la misma foto pedida en la proyección del mapa web: 0 píxeles de desplazamiento en tres puntos de Motril, tres de Menorca y tres de Tenerife. La medida distingue hasta 25 cm. Dice que coincide con el mapa, no cuánto se equivoca la foto original.
 - Medido: 0,7 s y 770 kB en una parcela de 3,5 ha; 4,4 s, 4,8 MB y unos 350 MB de memoria en el servidor en la más grande. En la gráfica, la mayor ocupa unos 90 MB: vigilarlo en móviles.
 - Se descarga al pedirla, no al abrir la ficha, y se guarda en `data/ortho/` hasta que cambie el contorno. Si el IGN renueva la foto, no se entera: hay que borrar esa carpeta.
+
+## Notas del paso 6
+
+- No se recorta por la linde, como decía el plan: se ven también los 50 m de alrededor, atenuados. La parcela se entiende en su sitio y habrá suelo al recorrerla.
+- `HeightField.heightAt` interpola sobre los mismos triángulos que se dibujan; una prueba lo compara con un rayo contra la malla. Lo usarán árboles, sensores y avatares. La `y` de la escena es la altitud real.
+- La cámara se mantiene a 2 m o más sobre el suelo. Fuera del terreno cuenta el borde más próximo.
+- Solo se dibuja cuando algo cambia, y las sombras se calculan una vez por terreno. En cuanto haya algo que se mueva (Fase 3) habrá que revisarlo.
+- La foto ya trae sus propias sombras; las de la escena se suman. El sol se ha puesto al sureste para que discrepen poco.
+- Three.js va en un fichero aparte (257 kB comprimido) que se descarga al entrar en 3D. En pantallas táctiles la foto se reduce a 2048 px.
+- Medido en una gráfica integrada AMD Renoir a 1280 × 800: unos 4 ms por imagen en 3,5 ha y 6 ms en una parcela de 1 km (60 fps exigen menos de 16). El panel donde se probó limita los fotogramas, así que los 60 fps no se han visto directamente. Falta probar en un móvil real.
+- Primera vez en la parcela de 1 km: terreno a los 2,5 s y foto a los 7 s.
 
 ## Objetivos de rendimiento
 

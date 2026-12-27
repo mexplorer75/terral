@@ -49,6 +49,7 @@ body,
   box-shadow: var(--sombra);
 }
 .brand {
+  z-index: 4; /* también sobre la vista 3D */
   top: var(--hueco);
   left: var(--hueco);
   display: flex;

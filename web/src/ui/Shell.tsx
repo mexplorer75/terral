@@ -21,6 +21,7 @@ import {
 } from "../parcels/draft";
 import { cadastreOutline, type Outline, type Place, type Position, parcelName } from "../places/api";
 import { SearchBox } from "../places/SearchBox";
+import { SceneView } from "../scene/SceneView";
 import { Coordinates } from "./Coordinates";
 import { DetailPanel, DrawPanel, ListPanel } from "./panels";
 
@@ -29,7 +30,7 @@ const BASES: [BaseLayer, string][] = [
   ["mapa", "Mapa"],
 ];
 
-const HASH = /^#parcela=(\d+)$/;
+const HASH = /^#parcela=(\d+)(&vista=3d)?$/;
 const idFromUrl = () => Number(HASH.exec(location.hash)?.[1]) || null;
 
 function outlineNotice({ official_area_m2, partial }: Outline) {
@@ -52,6 +53,7 @@ export function Shell() {
   const [parcels, setParcels] = useState<Parcel[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(idFromUrl);
+  const [in3d, setIn3d] = useState(() => Boolean(HASH.exec(location.hash)?.[2]));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [preview, setPreview] = useState<Shape | null>(null);
 
@@ -80,8 +82,12 @@ export function Shell() {
   }, [map, base]);
 
   useEffect(() => {
-    history.replaceState(null, "", selectedId ? `#parcela=${selectedId}` : location.pathname);
-  }, [selectedId]);
+    history.replaceState(
+      null,
+      "",
+      selectedId ? `#parcela=${selectedId}${in3d ? "&vista=3d" : ""}` : location.pathname,
+    );
+  }, [selectedId, in3d]);
 
   // Al elegir una parcela, el mapa va a ella. Guardar cambios de contorno no lo mueve.
   useEffect(() => {
@@ -99,6 +105,7 @@ export function Shell() {
   const open = useCallback((id: number | null) => {
     setImporting(null);
     setNotice(null);
+    setIn3d(false);
     setSelectedId(id);
   }, []);
 
@@ -192,6 +199,8 @@ export function Shell() {
     change(addPoint(draft.shape, [p.lng, p.lat]));
   };
 
+  const exploring = in3d && selected !== null && !drawing;
+
   let panel = (
     <ListPanel
       parcels={parcels}
@@ -227,6 +236,7 @@ export function Shell() {
         key={selected.id}
         parcel={selected}
         onBack={() => open(null)}
+        onOpen3d={() => setIn3d(true)}
         onEdit={() => setDraft(startDraft(selected.boundary.coordinates[0]))}
         onDelete={remove}
       />
@@ -235,7 +245,7 @@ export function Shell() {
 
   return (
     <main className="shell">
-      <MapView onReady={setMap} />
+      <MapView onReady={setMap} inert={exploring} />
       {map && (
         <>
           <ParcelLayer
@@ -246,7 +256,7 @@ export function Shell() {
           />
           {shape && <DraftLayer map={map} shape={shape} onPreview={setPreview} onCommit={change} />}
           {place && <PlacePin map={map} place={place} />}
-          <Coordinates map={map} />
+          {!exploring && <Coordinates map={map} />}
         </>
       )}
       {drawing && !shape?.closed && <div ref={crosshair} className="crosshair" aria-hidden="true" />}
@@ -254,17 +264,23 @@ export function Shell() {
         <img src="/marca.svg" alt="" width="40" height="40" />
         <h1>{BRAND}</h1>
       </header>
-      <SearchBox onFound={found} />
-      <fieldset className="bases">
-        <legend className="sr-only">Fondo del mapa</legend>
-        {BASES.map(([id, label]) => (
-          <label key={id}>
-            <input type="radio" name="base" checked={base === id} onChange={() => setBase(id)} />
-            <span>{label}</span>
-          </label>
-        ))}
-      </fieldset>
-      {panel}
+      {exploring ? (
+        <SceneView key={selected.id} parcel={selected} onClose={() => setIn3d(false)} />
+      ) : (
+        <>
+          <SearchBox onFound={found} />
+          <fieldset className="bases">
+            <legend className="sr-only">Fondo del mapa</legend>
+            {BASES.map(([id, label]) => (
+              <label key={id}>
+                <input type="radio" name="base" checked={base === id} onChange={() => setBase(id)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          {panel}
+        </>
+      )}
     </main>
   );
 }

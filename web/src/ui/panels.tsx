@@ -67,11 +67,12 @@ export function ListPanel({ parcels, error, notice, onRetry, onOpen, onNew }: Li
 interface DetailProps {
   parcel: Parcel;
   onBack: () => void;
+  onOpen3d: () => void;
   onEdit: () => void;
   onDelete: () => Promise<void>;
 }
 
-export function DetailPanel({ parcel, onBack, onEdit, onDelete }: DetailProps) {
+export function DetailPanel({ parcel, onBack, onOpen3d, onEdit, onDelete }: DetailProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +102,9 @@ export function DetailPanel({ parcel, onBack, onEdit, onDelete }: DetailProps) {
         ]}
       />
       <ReliefFacts parcel={parcel} />
+      <button type="button" className="primary" onClick={onOpen3d}>
+        Ver en 3D
+      </button>
       {error && <ErrorText>{error}</ErrorText>}
       {asking ? (
         <div className="confirm">
@@ -116,7 +120,7 @@ export function DetailPanel({ parcel, onBack, onEdit, onDelete }: DetailProps) {
         </div>
       ) : (
         <div className="row">
-          <button type="button" className="primary" onClick={onEdit}>
+          <button type="button" onClick={onEdit}>
             Editar
           </button>
           <button type="button" onClick={() => setAsking(true)}>

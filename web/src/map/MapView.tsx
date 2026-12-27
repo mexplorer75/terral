@@ -11,7 +11,7 @@ setWorkerUrl(workerUrl);
 const COSTA_TROPICAL: LonLat = [-3.53, 36.7585];
 
 /** Avisa con el mapa cuando ya admite cambios de capas, y con `null` al desmontarse. */
-export function MapView({ onReady }: { onReady: (map: MapLibre | null) => void }) {
+export function MapView({ onReady, inert }: { onReady: (map: MapLibre | null) => void; inert: boolean }) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,5 +32,5 @@ export function MapView({ onReady }: { onReady: (map: MapLibre | null) => void }
     };
   }, [onReady]);
 
-  return <div ref={box} className="map" />;
+  return <div ref={box} className="map" inert={inert} />;
 }
