@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: real
     ? "real.spec.ts"
-    : ["recorrido.spec.ts", "errores.spec.ts", "sensores.spec.ts", "finca.spec.ts"],
+    : ["recorrido.spec.ts", "errores.spec.ts", "sensores.spec.ts", "finca.spec.ts", "paseo.spec.ts"],
   timeout: real ? 120_000 : 60_000,
   expect: { timeout: real ? 60_000 : 15_000 },
   workers: 2, // cada prueba dibuja en 3D por software: más a la vez se estorban

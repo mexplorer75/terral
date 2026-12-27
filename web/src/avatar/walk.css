@@ -1,0 +1,46 @@
+.walk p {
+  margin: 0;
+}
+.scene .panel.walk {
+  width: auto;
+}
+.walk .row button {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.walk .row {
+  grid-auto-columns: auto;
+}
+.stick {
+  position: absolute;
+  bottom: 44px;
+  left: 20px;
+  display: none;
+  width: 128px;
+  height: 128px;
+  border: 2px solid rgb(251 252 254 / 0.75);
+  border-radius: 50%;
+  background: rgb(20 24 50 / 0.28);
+  touch-action: none;
+}
+.stick span {
+  position: absolute;
+  inset: 34px;
+  border-radius: 50%;
+  background: var(--cal);
+  box-shadow: var(--sombra);
+}
+@media (pointer: coarse) {
+  .stick {
+    display: block;
+  }
+  /* La palanca ocupa su sitio. */
+  .walk ~ .scene-help {
+    left: 168px;
+    right: 8px;
+    bottom: 32px;
+  }
+}
+.compass:disabled {
+  cursor: default;
+}

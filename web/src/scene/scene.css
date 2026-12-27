@@ -221,6 +221,10 @@
 .farm .row button {
   padding: 0 4px;
 }
+.leave {
+  grid-auto-columns: auto;
+  white-space: nowrap;
+}
 .kinds {
   display: grid;
   grid-template-columns: 1fr 1fr;

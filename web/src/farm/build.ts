@@ -73,21 +73,13 @@ function road(r: Road, ground: Ground, kit: Kit) {
 
 const FREEBOARD = 0.4; // del agua al borde
 
-function pond(p: Pond, ground: Ground, kit: Kit) {
+/** Contorno de una balsa, altura de su borde y lo que sobresale hacia fuera hasta tocar el suelo. */
+export function basin(p: Pond, ground: Ground) {
   const earth = p.edge === "lamina";
   const corners = roundRing(p.points, earth ? 2.5 : 0.15);
   const closed = along([...corners, corners[0] as SceneXZ], 1.5);
   const ring = closed.slice(0, -1);
   const out = outward(ring);
-  /** Línea paralela al borde, a `d` metros hacia fuera. */
-  const at = (d: number | ((i: number) => number), y: (x: number, z: number, i: number) => number) => {
-    const line = ring.map((q, i): XYZ => {
-      const k = typeof d === "number" ? d : d(i);
-      const [x, z] = [q[0] + (out[i] as SceneXZ)[0] * k, q[1] + (out[i] as SceneXZ)[1] * k];
-      return [x, y(x, z, i), z];
-    });
-    return [...line, line[0] as XYZ];
-  };
 
   // El suelo más alto del borde y de dentro: el agua tiene que quedar por encima de todo él.
   const flat = ring.map(([x, z]) => new Vector2(x, z));
@@ -106,6 +98,28 @@ function pond(p: Pond, ground: Ground, kit: Kit) {
       }
   }
   const rim = top + p.height_m;
+  // Con lámina, coronación de 1,2 m y talud de tierra; de hormigón, el grueso del muro.
+  const reach = ring.map((q, i) => {
+    if (!earth) return 0.3;
+    const n = out[i] as SceneXZ;
+    let d = 1.2;
+    while (d < 14 && rim - (d - 1.2) / 1.5 > ground(q[0] + n[0] * d, q[1] + n[1] * d)) d += 0.4;
+    return d;
+  });
+  return { earth, ring, out, faces, rim, reach };
+}
+
+function pond(p: Pond, ground: Ground, kit: Kit) {
+  const { earth, ring, out, faces, rim, reach } = basin(p, ground);
+  /** Línea paralela al borde, a `d` metros hacia fuera. */
+  const at = (d: number | ((i: number) => number), y: (x: number, z: number, i: number) => number) => {
+    const line = ring.map((q, i): XYZ => {
+      const k = typeof d === "number" ? d : d(i);
+      const [x, z] = [q[0] + (out[i] as SceneXZ)[0] * k, q[1] + (out[i] as SceneXZ)[1] * k];
+      return [x, y(x, z, i), z];
+    });
+    return [...line, line[0] as XYZ];
+  };
   const water = rim - FREEBOARD;
   const level = (y: number) => () => y;
 
@@ -114,12 +128,6 @@ function pond(p: Pond, ground: Ground, kit: Kit) {
   const parts: BufferGeometry[] = [];
   if (earth) {
     // Lámina negra por dentro, coronación de 1,2 m y talud de tierra hasta el suelo.
-    const reach = ring.map((q, i) => {
-      const n = out[i] as SceneXZ;
-      let d = 1.2;
-      while (d < 14 && rim - (d - 1.2) / 1.5 > ground(q[0] + n[0] * d, q[1] + n[1] * d)) d += 0.4;
-      return d;
-    });
     const slope = (k: number) =>
       at(
         (i) => 1.2 + ((reach[i] as number) - 1.2) * k,

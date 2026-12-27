@@ -6,6 +6,7 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { SceneXZ } from "../geo/frame";
 import { drape, surface, walls } from "./geometry";
+import { grain } from "./grain";
 import type { HeightField } from "./heightField";
 import { SUN } from "./sun";
 
@@ -106,6 +107,7 @@ export function Ground({ field, ring, photo }: Props) {
         <meshLambertMaterial
           key={photo ? "foto" : "tierra"}
           map={photo}
+          onBeforeCompile={grain}
           color={photo ? "#ffffff" : "#b7a78c"}
         />
       </mesh>

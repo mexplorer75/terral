@@ -2,6 +2,10 @@ import { Canvas, useThree } from "@react-three/fiber";
 import type { Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Group, Raycaster, Texture } from "three";
+import { placeOf } from "../avatar/obstacles";
+import { useWalk } from "../avatar/useWalk";
+import { Walker } from "../avatar/Walker";
+import { Stick, WalkPanel } from "../avatar/WalkPanel";
 import { Farm } from "../farm/Farm";
 import { FarmPanel } from "../farm/FarmPanel";
 import { Handles } from "../farm/Handles";
@@ -207,6 +211,13 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
     return all;
   }, [sensors, moving, spot, view?.at, kind]);
 
+  const walk = useWalk(camera, active);
+  const place = useMemo(
+    () =>
+      walk.on && world ? placeOf(world.field, (showTrees && hasPhoto && trees) || [], farm.items) : null,
+    [walk.on, world, showTrees, hasPhoto, trees, farm.items],
+  );
+
   const built = useRef<Group>(null);
   const groundAt = useRef<GroundAt>(null);
   const grips = useMemo(
@@ -318,6 +329,19 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 }}
               />
             )}
+            {place && camera && (
+              <Walker
+                place={place}
+                ring={ring}
+                camera={camera}
+                first={walk.first}
+                stick={walk.stick}
+                wake={walk.wake}
+                onReady={walk.onReady}
+                onView={walk.onView}
+                onLeave={walk.leave}
+              />
+            )}
             <CameraRig field={world.field} ring={ring} needle={needle} onReady={setCamera} />
           </>
         )}
@@ -340,7 +364,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
               className="tag"
               aria-pressed={view !== null && "id" in view && view.id === s.id}
               // Con un alta o una clave a medias, un toque de más no la cierra.
-              disabled={placing || view?.at === "clave"}
+              disabled={placing || view?.at === "clave" || walk.on}
               onClick={() => show({ at: "ficha", id: s.id })}
             >
               <span>
@@ -396,7 +420,13 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
           onDone={finish}
         />
       )}
-      {active && !editing && !view && !farm.open && (
+      {active && walk.state !== "no" && (
+        <>
+          <WalkPanel state={walk.state} first={walk.first} onView={walk.onView} onLeave={walk.leave} />
+          {walk.state === "listo" && <Stick orders={walk.stick} onMove={walk.onMove} />}
+        </>
+      )}
+      {active && !editing && !view && !farm.open && !walk.on && (
         <div className="panel">
           <h2>{parcel.name}</h2>
           {error && (
@@ -453,9 +483,16 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
               )}
             </div>
           )}
-          <button type="button" className="primary" onClick={onClose}>
-            Volver al mapa
-          </button>
+          <div className="row pair leave">
+            {world && camera && visible && (
+              <button type="button" onClick={walk.start}>
+                Caminar
+              </button>
+            )}
+            <button type="button" className="primary" onClick={onClose}>
+              Volver al mapa
+            </button>
+          </div>
         </div>
       )}
       {active && visible && world && (
@@ -465,6 +502,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
             className="compass"
             aria-label="Poner el norte arriba"
             title="Poner el norte arriba"
+            disabled={walk.on}
             onClick={() => camera?.north()}
           >
             <svg ref={needle} viewBox="0 0 40 40" aria-hidden="true">
@@ -472,13 +510,25 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
               <path className="to-south" d="M20 35 14 20h12Z" />
             </svg>
           </button>
-          <p className="scene-help">
-            <span className="with-mouse">
-              Arrastra para girar, con el botón derecho para moverte y usa la rueda para acercarte. También W
-              A S D, y Q E para girar.
-            </span>
-            <span className="with-touch">Un dedo gira. Dos dedos mueven y acercan.</span>
-          </p>
+          {walk.on ? (
+            <p className="scene-help">
+              <span className="with-mouse">
+                W A S D para andar y Mayús para correr. Arrastra o usa Q E para mirar, V cambia la vista y Esc
+                sale.
+              </span>
+              <span className="with-touch">
+                La palanca anda, y hasta el borde corre. Arrastra para mirar.
+              </span>
+            </p>
+          ) : (
+            <p className="scene-help">
+              <span className="with-mouse">
+                Arrastra para girar, con el botón derecho para moverte y usa la rueda para acercarte. También
+                W A S D, y Q E para girar.
+              </span>
+              <span className="with-touch">Un dedo gira. Dos dedos mueven y acercan.</span>
+            </p>
+          )}
           <p className="scene-source">Relieve y foto: {world.terrain.attribution}</p>
         </>
       )}

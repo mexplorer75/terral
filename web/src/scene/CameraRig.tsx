@@ -8,7 +8,7 @@ import { ease, mix, offsetOf, type Pose, poseFrom } from "./pose";
 
 const CLEARANCE = 2; // metros que la cámara mantiene sobre el suelo
 const TURN = 1.4; // radianes por segundo con Q y E
-const MOVES: Record<string, [ahead: number, right: number]> = {
+export const MOVES: Record<string, [ahead: number, right: number]> = {
   KeyW: [1, 0],
   ArrowUp: [1, 0],
   KeyS: [-1, 0],
@@ -18,9 +18,9 @@ const MOVES: Record<string, [ahead: number, right: number]> = {
   KeyA: [0, -1],
   ArrowLeft: [0, -1],
 };
-const TURNS: Record<string, number> = { KeyQ: 1, KeyE: -1 };
+export const TURNS: Record<string, number> = { KeyQ: 1, KeyE: -1 };
 
-const typing = (e: KeyboardEvent) =>
+export const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLInputElement ||
   e.target instanceof HTMLSelectElement ||
   e.ctrlKey ||
@@ -44,6 +44,12 @@ export interface CameraApi {
   /** Vuela hasta la vista del mapa. Da `false` si algo la interrumpe antes de llegar. */
   leave: (view: Pose) => Promise<boolean>;
   ground: (x: number, z: number) => number;
+  /** Cede la cámara: vuela hasta `to(…)` y ya no la toca. Da `false` si algo la interrumpe. */
+  lend: (to: (looking: Pose) => Pose) => Promise<boolean>;
+  /** Mientras está cedida, qué punto mira y con qué giro. */
+  aim: (target: Vector3, azimuth: number) => void;
+  /** Recupera la cámara y vuelve a donde estaba antes de cederla. */
+  recover: () => void;
 }
 
 interface Props {
@@ -112,26 +118,41 @@ export function CameraRig({ field, ring, needle, onReady }: Props) {
         invalidate();
       });
 
+    const goHome = async () => {
+      if (!(await fly(current(), home))) return;
+      camera.near = NEAR;
+      camera.updateProjectionMatrix();
+      c.enabled = true;
+      invalidate();
+    };
+    /** Recuerda la vista libre para volver a ella. */
+    const keep = () => {
+      if (!c.enabled) return;
+      // Sin frenarla, la inercia del último gesto seguiría pendiente y movería la cámara al volver.
+      c.enableDamping = false;
+      c.update();
+      c.enableDamping = !still;
+      home = current();
+    };
+
     onReady({
       ground: (px, pz) => groundAt(field, px, pz),
       enter: async (view) => {
         if (hidden) place(view);
         hidden = false;
-        if (await fly(current(), home)) {
-          camera.near = NEAR;
-          camera.updateProjectionMatrix();
-          c.enabled = true;
-          invalidate();
-        }
+        await goHome();
       },
+      lend: (to) => {
+        keep();
+        return fly(current(), to(home));
+      },
+      aim: (target, azimuth) => {
+        c.target.copy(target);
+        if (needle.current) needle.current.style.transform = `rotate(${azimuth}rad)`;
+      },
+      recover: goHome,
       leave: async (view) => {
-        if (c.enabled) {
-          // Sin frenarla, la inercia del último gesto seguiría pendiente y movería la cámara al volver.
-          c.enableDamping = false;
-          c.update();
-          c.enableDamping = !still;
-          home = current();
-        }
+        keep();
         hidden = await fly(current(), view);
         return hidden;
       },

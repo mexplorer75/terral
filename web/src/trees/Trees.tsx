@@ -13,6 +13,7 @@ import {
 import type { HeightField } from "../scene/heightField";
 import type { SceneTree } from "./edits";
 import { foliage, leafTexture, random, wood } from "./model";
+import { parting } from "./peek";
 import { HIGHLIGHT } from "./TreeEditor";
 
 const SHAPES = 3; // árboles distintos; girados y estirados no se nota que se repiten
@@ -63,7 +64,7 @@ export function place(t: SceneTree, field: HeightField): Placed | null {
 
 function build(capacity: number, leaves: Texture) {
   const group = new Group();
-  const green = new MeshLambertMaterial({ map: leaves, alphaTest: 0.4, vertexColors: true });
+  const green = parting(new MeshLambertMaterial({ map: leaves, alphaTest: 0.4, vertexColors: true }));
   const brown = new MeshLambertMaterial({ color: "#6f5a48" });
   const shapes = Array.from({ length: SHAPES }, (_, shape) => {
     // Podrían ser todos de la misma forma.
