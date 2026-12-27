@@ -75,7 +75,7 @@ function crosses(a: SceneXZ, b: SceneXZ, c: SceneXZ, d: SceneXZ) {
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
-function selfCrosses(p: SceneXZ[]) {
+export function selfCrosses(p: SceneXZ[]) {
   const at = (i: number) => p[i % p.length] as SceneXZ;
   for (let i = 0; i < p.length; i++) {
     for (let j = i + 2; j < p.length; j++) {

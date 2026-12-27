@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from terral import db
+from terral.farm.routes import router as farm
 from terral.parcels.routes import router as parcels
 from terral.parcels.terrain_routes import router as terrain
 from terral.places import router as places
@@ -24,6 +25,7 @@ app.include_router(parcels)
 app.include_router(terrain)
 app.include_router(places)
 app.include_router(sensors)
+app.include_router(farm)
 
 
 class Health(BaseModel):

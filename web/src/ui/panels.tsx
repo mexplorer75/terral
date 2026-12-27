@@ -111,8 +111,8 @@ export function DetailPanel({ parcel, onBack, onOpen3d, onEdit, onDelete }: Deta
       {asking ? (
         <div className="confirm">
           <p>
-            ¿Borrar «{parcel.name}»? Se borran también sus árboles corregidos, sus sensores y sus lecturas. No
-            se puede deshacer.
+            ¿Borrar «{parcel.name}»? Se borran también sus árboles corregidos, lo dibujado en la finca, sus
+            sensores y sus lecturas. No se puede deshacer.
           </p>
           <div className="row">
             <button type="button" onClick={() => setAsking(false)} disabled={busy}>

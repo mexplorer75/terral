@@ -1,8 +1,6 @@
 import {
-  BufferAttribute,
   type BufferGeometry,
   CatmullRomCurve3,
-  Color,
   CylinderGeometry,
   LatheGeometry,
   SphereGeometry,
@@ -11,7 +9,7 @@ import {
   Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { join, paint } from "../scene/parts";
 
 /*
  * Estación de medida a tamaño real, generada aquí: poste, caja, placa solar mirando al sur, antena y la parte que
@@ -24,18 +22,6 @@ const STEEL = "#aab1b8";
 const WHITE = "#eef0ee";
 const DARK = "#23272f";
 const CELL = "#1b2c57";
-
-function paint(g: BufferGeometry, color: string) {
-  const flat = g.index ? g.toNonIndexed() : g;
-  if (flat !== g) g.dispose();
-  flat.deleteAttribute("uv");
-  const c = new Color(color);
-  const n = flat.getAttribute("position").count;
-  const data = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.toArray(data, i * 3);
-  flat.setAttribute("color", new BufferAttribute(data, 3));
-  return flat;
-}
 
 const rod = (r: number, from: Vector3, to: Vector3) =>
   new TubeGeometry(new CatmullRomCurve3([from, to]), 1, r, 10, false);
@@ -97,7 +83,7 @@ function head(kind: string): BufferGeometry[] {
 }
 
 export function station(kind: string): BufferGeometry {
-  const parts = [
+  return join([
     paint(new CylinderGeometry(0.024, 0.024, 2.1, 16).translate(0, 0.65, 0), STEEL), // 40 cm bajo tierra
     paint(new CylinderGeometry(0.028, 0.028, 0.02, 16).translate(0, 1.71, 0), DARK),
     paint(box(0.2, 0.26, 0.11, 0.018).translate(0, 1.03, 0.075), WHITE),
@@ -120,8 +106,5 @@ export function station(kind: string): BufferGeometry {
     paint(new CylinderGeometry(0.006, 0.009, 0.26, 10).translate(-0.06, 1.83, 0), DARK),
     paint(rod(0.008, new Vector3(0, 1.7, 0), new Vector3(-0.06, 1.7, 0)), DARK),
     ...head(kind),
-  ];
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  return merged;
+  ]);
 }

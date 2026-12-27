@@ -1,4 +1,5 @@
 import type { SceneXZ } from "../geo/frame";
+import { newId } from "../history";
 import type { Edit, Tree, TreeSize } from "./api";
 
 /** Árbol de la escena: lo detectado con las correcciones ya aplicadas. */
@@ -83,7 +84,7 @@ export function newTree(trees: SceneTree[], x: number, z: number, like: TreeSize
     }
   }
   return {
-    id: crypto.randomUUID?.() ?? `n${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    id: newId(),
     origin: null,
     x,
     z,
@@ -93,31 +94,4 @@ export function newTree(trees: SceneTree[], x: number, z: number, like: TreeSize
     measured: false,
     edited: true,
   };
-}
-
-export interface History {
-  past: Edit[][];
-  edits: Edit[];
-  future: Edit[][];
-  /** Gesto en curso: arrastrar un árbol o una barra es un solo paso al deshacer. */
-  gesture: string | null;
-}
-
-export const start = (edits: Edit[]): History => ({ past: [], edits, future: [], gesture: null });
-
-export const commit = (h: History, edits: Edit[], gesture: string | null = null): History => ({
-  past: gesture !== null && gesture === h.gesture ? h.past : [...h.past, h.edits],
-  edits,
-  future: [],
-  gesture,
-});
-
-export function undo(h: History): History {
-  const prev = h.past.at(-1);
-  return prev ? { past: h.past.slice(0, -1), edits: prev, future: [h.edits, ...h.future], gesture: null } : h;
-}
-
-export function redo(h: History): History {
-  const [next, ...future] = h.future;
-  return next ? { past: [...h.past, h.edits], edits: next, future, gesture: null } : h;
 }

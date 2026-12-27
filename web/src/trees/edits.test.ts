@@ -1,9 +1,10 @@
 import { Vector3 } from "three";
 import { expect, test } from "vitest";
 import type { SceneXZ } from "../geo/frame";
+import { commit, redo, start, undo } from "../history";
 import { HeightField } from "../scene/heightField";
 import type { Edit, Tree } from "./api";
-import { change, commit, detected, merge, newTree, redo, remove, type SceneTree, start, undo } from "./edits";
+import { change, detected, merge, newTree, remove, type SceneTree } from "./edits";
 import { pick } from "./pick";
 
 const tree = (x: number, z: number, radius_m = 2): Tree => ({
@@ -66,7 +67,7 @@ test("lo puesto a mano fuera de la linde no se enseña", () => {
 
 test("arrastrar es un solo paso al deshacer", () => {
   const step = (id: string): Edit[] => [{ id, origin: [0, 0], tree: null }];
-  let h = start([]);
+  let h = start<Edit>([]);
   for (const id of ["a", "b", "c"]) h = commit(h, step(id), "mover-1");
   h = commit(h, step("d"), "mover-2");
   h = commit(h, step("e"));

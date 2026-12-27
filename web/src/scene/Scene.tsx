@@ -1,12 +1,17 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import type { Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Texture } from "three";
+import type { Group, Raycaster, Texture } from "three";
+import { Farm } from "../farm/Farm";
+import { FarmPanel } from "../farm/FarmPanel";
+import { Handles } from "../farm/Handles";
+import { occupied } from "../farm/items";
+import { useFarm } from "../farm/useFarm";
 import { localFrame, type SceneXZ } from "../geo/frame";
 import type { Parcel } from "../parcels/api";
 import { readingOf, stateOf } from "../sensors/format";
 import { SensorPanel, type View } from "../sensors/SensorPanel";
-import { GroundTap, type Post, Sensors } from "../sensors/Sensors";
+import { type Post, Sensors } from "../sensors/Sensors";
 import { useSensors } from "../sensors/useSensors";
 import { getHeights, getPhoto, getTerrain, type Terrain } from "../terrain/api";
 import { EditPanel } from "../trees/EditPanel";
@@ -17,7 +22,9 @@ import { TreesPanel } from "../trees/TreesPanel";
 import { useTrees } from "../trees/useTrees";
 import { type CameraApi, CameraRig, NEAR } from "./CameraRig";
 import { Ground } from "./Ground";
+import { type GroundAt, GroundTap } from "./GroundTap";
 import { HeightField } from "./heightField";
+import { Pins } from "./Pins";
 import { photoTexture } from "./photo";
 import { poseOfMap } from "./pose";
 import { Sky } from "./Sky";
@@ -134,8 +141,15 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   }, [parcel, ring, world, photoAttempt]);
 
   const hasPhoto = photo !== null;
-  const forest = useTrees(parcel.id, ring, hasPhoto);
-  const { trees, edit } = forest;
+  const farm = useFarm(parcel.id, ring, active);
+  const found = useTrees(parcel.id, ring, hasPhoto);
+  const { edit } = found;
+  // Donde hay algo construido no hay árbol, aunque la foto lo parezca. Al quitarlo, vuelve.
+  const trees = useMemo(() => {
+    const taken = occupied(farm.items);
+    return found.trees?.filter((t) => !taken(t.x, t.z)) ?? null;
+  }, [found.trees, farm.items]);
+  const forest = { ...found, trees };
   const selected = useMemo(() => trees?.filter((t) => chosen.has(t.id)) ?? [], [trees, chosen]);
 
   const deselect = useCallback(() => setChosen(NONE), []);
@@ -193,6 +207,26 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
     return all;
   }, [sensors, moving, spot, view?.at, kind]);
 
+  const built = useRef<Group>(null);
+  const groundAt = useRef<GroundAt>(null);
+  const grips = useMemo(
+    () =>
+      farm.points.map(([x, z], i) => ({
+        id: `punto-${i}`,
+        x,
+        y: world?.field.heightAt(...world.field.clamp(x, z)) || (world?.field.lowest ?? 0),
+        z,
+      })),
+    [farm.points, world],
+  );
+  const tapFarm = (at: SceneXZ | null, ray: Raycaster) => {
+    if (farm.draft) return at && farm.tap(at);
+    // Lo más cercano que toca la línea, si no hay una loma delante.
+    const [hit] = built.current ? ray.intersectObject(built.current, true) : [];
+    const wall = world?.field.hit({ from: ray.ray.origin, way: ray.ray.direction }) ?? Infinity;
+    farm.choose(hit && hit.distance < wall + 1 ? (hit.object.parent?.userData.item ?? null) : null);
+  };
+
   const ready = photo !== null || error !== null || waited;
   useEffect(() => {
     if (!map || !camera || !ready) return;
@@ -230,7 +264,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   return (
     <section
       ref={root}
-      data-tool={editing ? tool : placing ? "colocar" : undefined}
+      data-tool={editing ? tool : placing || farm.draft ? "colocar" : undefined}
       className={`scene${active ? " is-active" : ""}${visible ? " is-visible" : ""}`}
       aria-label={`${parcel.name} en 3D`}
       inert={!active}
@@ -265,11 +299,19 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 }}
               />
             )}
-            {visible && <Sensors posts={posts} field={world.field} tags={tags} />}
+            {visible && <Sensors posts={posts} field={world.field} layer={tags} />}
+            {visible && <Farm items={farm.shown} field={world.field} group={built} trace={farm.trace} />}
+            {visible && farm.open && (
+              <>
+                <Pins pins={grips} field={world.field} layer={tags} />
+                <GroundTap field={world.field} onTap={tapFarm} groundAt={groundAt} />
+              </>
+            )}
             {visible && placing && (
               <GroundTap
                 field={world.field}
                 onTap={(at) => {
+                  if (!at) return;
                   const within = inside(ring, ...at);
                   setOffRing(!within);
                   if (within) setSpot(at);
@@ -281,7 +323,13 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
         )}
       </Canvas>
       <div ref={band} className="band" hidden />
-      {active && visible && world && !editing && (
+      {active && visible && world && farm.open && (
+        <div ref={tags} className="tags">
+          <Handles farm={farm} groundAt={groundAt} />
+        </div>
+      )}
+      {active && farm.open && <FarmPanel farm={farm} />}
+      {active && visible && world && !editing && !farm.open && (
         <div ref={tags} className="tags">
           {sensors?.map((s) => (
             <button
@@ -348,7 +396,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
           onDone={finish}
         />
       )}
-      {active && !editing && !view && (
+      {active && !editing && !view && !farm.open && (
         <div className="panel">
           <h2>{parcel.name}</h2>
           {error && (
@@ -377,16 +425,33 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
               }}
             />
           )}
+          {world && farm.error && (
+            <>
+              <p className="error" role="alert">
+                No se ha podido cargar lo dibujado en la finca. {farm.error}
+              </p>
+              <button type="button" onClick={farm.retry}>
+                Cargar la finca otra vez
+              </button>
+            </>
+          )}
           {world && (
-            <button
-              type="button"
-              onClick={() => {
-                setNewKind("");
-                show({ at: "lista" });
-              }}
-            >
-              {sensors?.length ? `Sensores (${sensors.length})` : "Sensores"}
-            </button>
+            <div className="row pair">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewKind("");
+                  show({ at: "lista" });
+                }}
+              >
+                {sensors?.length ? `Sensores (${sensors.length})` : "Sensores"}
+              </button>
+              {farm.loaded && (
+                <button type="button" onClick={farm.show}>
+                  {farm.items.length ? `Finca (${farm.items.length})` : "Finca"}
+                </button>
+              )}
+            </div>
           )}
           <button type="button" className="primary" onClick={onClose}>
             Volver al mapa

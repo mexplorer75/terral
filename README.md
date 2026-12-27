@@ -5,7 +5,8 @@ Gemelo digital agrícola en 3D que se puede recorrer. «Terral» es un nombre pr
 **Estado:** se pueden buscar lugares y dibujar, guardar, editar y borrar parcelas sobre cartografía real del
 IGN, y verlas en 3D con su relieve, su foto aérea y los árboles que se ven en ella. La
 [fase 1](docs/01-plan-fase-1.md) está cerrada; de la fase 2 están hechos los [árboles](docs/02-arboles.md),
-que se pueden corregir a mano, y los [sensores](docs/03-sensores.md), listos para recibir lecturas reales.
+que se pueden corregir a mano, los [sensores](docs/03-sensores.md), listos para recibir lecturas reales, y los
+[elementos de la finca](docs/04-finca.md): caminos, balsas, casetas y vallas.
 
 Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
 
@@ -58,11 +59,12 @@ cd web && npm run e2e
 | `backend/src/terral/ortho.py` | Foto aérea de cada parcela, ajustada a su relieve |
 | `backend/src/terral/trees.py`, `web/src/trees` | Árboles: búsqueda en la foto, altura, modelo 3D y correcciones a mano |
 | `backend/src/terral/sensors`, `web/src/sensors` | Sensores: colocación, clave de cada aparato y entrada de lecturas |
+| `backend/src/terral/farm`, `web/src/farm` | Caminos, balsas, casetas y vallas dibujados a mano |
 | `backend/src/terral/cadastre.py` | Contorno de una parcela desde el Catastro |
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz |
 | `contracts` | Casos que servidor y navegador deben cumplir por igual |
-| `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
+| `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
 
 ## Licencia
 

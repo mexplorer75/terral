@@ -180,6 +180,52 @@
 .tag.is-behind {
   opacity: 0.45;
 }
+/* Tirador de un punto: el dibujo es pequeño, pero se agarra desde más lejos. */
+.grip {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  visibility: hidden;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.grip:active {
+  cursor: grabbing;
+}
+.grip::after {
+  position: absolute;
+  inset: 12px;
+  border: 3px solid #ffa62b;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  content: "";
+}
+.grip.is-first::after {
+  inset: 8px;
+  background: #ffa62b;
+  border-color: #fff;
+}
+.farm h2 .muted {
+  font-size: 14px;
+  font-weight: 400;
+}
+.farm .list {
+  max-height: 170px;
+  overflow: auto;
+}
+.pair button,
+.farm .row button {
+  padding: 0 4px;
+}
+.kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 .sensors select {
   width: 100%;
   min-height: 42px;
@@ -284,6 +330,15 @@
   }
   .tree-edit h2 {
     display: none;
+  }
+  .kinds {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .kinds button {
+    padding: 0 4px;
+  }
+  .farm .list {
+    max-height: 104px;
   }
   .tree-edit .slider {
     grid-template-columns: 56px 1fr 52px;
