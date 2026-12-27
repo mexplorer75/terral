@@ -23,5 +23,5 @@ Con el marco local, el error a 1 km del centro es menor de 1 mm. Lo comprueba `b
 - Las alturas se piden en ASC, con la caja ajustada a los bordes de celda. El GeoTIFF pierde los decimales.
 - Esos bordes caen en múltiplos de 5 m en la Península, pero **2,5 m más allá en Canarias**. Sin ajustarlos, el IGN devuelve el relieve desplazado y sin aviso.
 - La vegetación tiene celdas de 2,502 m y se pide a 2,5: puede desviarse hasta unos 1,3 m.
-- Las cajas del IGN están giradas respecto a la escena. El servidor remuestrea relieve y ortofoto a cada tesela local; pegar la foto UTM sin más daría 2,7 m de error a 500 m del centro en Motril y unos 40 m en Menorca.
+- Las cajas del IGN están giradas respecto a la escena. El servidor remuestrea relieve y ortofoto al marco local; pegar la foto UTM sin más daría 2,7 m de error a 500 m del centro en Motril y unos 40 m en Menorca.
 - Una única función `heightAt(x, z)` dará la altura a árboles, sensores, avatares e invernaderos, e interpolará sobre los mismos triángulos que se dibujan.

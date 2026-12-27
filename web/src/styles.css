@@ -350,6 +350,9 @@ body,
   padding: 12px 14px;
   border-top: 1px solid var(--cal-2);
 }
+.small {
+  font-size: 13px;
+}
 .notice {
   padding: 10px 12px;
   border-radius: 8px;

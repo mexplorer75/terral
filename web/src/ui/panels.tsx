@@ -1,19 +1,8 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { Parcel } from "../parcels/api";
 import { canClose, type Draft, formatArea, formatLength, measure, type Shape } from "../parcels/draft";
-
-function Facts({ rows }: { rows: [string, string][] }) {
-  return (
-    <dl className="facts">
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+import { ReliefFacts } from "../terrain/ReliefFacts";
+import { Facts } from "./Facts";
 
 const ErrorText = ({ children }: { children: ReactNode }) => (
   <p className="error" role="alert">
@@ -111,6 +100,7 @@ export function DetailPanel({ parcel, onBack, onEdit, onDelete }: DetailProps) {
           ["Largo y ancho", `${formatLength(parcel.length_m)} × ${formatLength(parcel.width_m)}`],
         ]}
       />
+      <ReliefFacts parcel={parcel} />
       {error && <ErrorText>{error}</ErrorText>}
       {asking ? (
         <div className="confirm">

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+from terral import terrain
 from terral.db import session
 from terral.parcels.geometry import InvalidBoundary, Measures, clean_ring, measure
 from terral.parcels.models import Boundary, Parcel, ParcelCreate, ParcelOut, ParcelUpdate, now
@@ -23,7 +24,7 @@ def _check(boundary: Boundary) -> tuple[list[list[float]], Measures, tuple[float
     return ring, measures, center
 
 
-def _get(db: Session, parcel_id: int) -> Parcel:
+def get_parcel(db: Session, parcel_id: int) -> Parcel:
     parcel = db.get(Parcel, parcel_id)
     if parcel is None:
         raise HTTPException(404, "Esa parcela ya no existe")
@@ -50,12 +51,12 @@ def create_parcel(body: ParcelCreate, db: Db) -> ParcelOut:
 
 @router.get("/{parcel_id}")
 def read_parcel(parcel_id: int, db: Db) -> ParcelOut:
-    return ParcelOut.of(_get(db, parcel_id))
+    return ParcelOut.of(get_parcel(db, parcel_id))
 
 
 @router.patch("/{parcel_id}")
 def update_parcel(parcel_id: int, body: ParcelUpdate, db: Db) -> ParcelOut:
-    parcel = _get(db, parcel_id)
+    parcel = get_parcel(db, parcel_id)
     if body.name is not None:
         parcel.name = body.name
     if body.boundary is not None:
@@ -69,5 +70,6 @@ def update_parcel(parcel_id: int, body: ParcelUpdate, db: Db) -> ParcelOut:
 
 @router.delete("/{parcel_id}", status_code=204)
 def delete_parcel(parcel_id: int, db: Db) -> None:
-    db.delete(_get(db, parcel_id))
+    db.delete(get_parcel(db, parcel_id))
     db.commit()
+    terrain.forget(parcel_id)

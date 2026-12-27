@@ -1,9 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
 from pyproj import Geod
 
-from terral import db
-from terral.app import app
 from terral.geo.frame import LocalFrame
 
 ORIGIN = (-3.52, 36.75)
@@ -16,16 +13,6 @@ def polygon(points, origin=ORIGIN):
 
 
 FIELD = [(-60, -40), (60, -40), (60, 40), (-60, 40)]
-
-
-@pytest.fixture
-def api(tmp_path, monkeypatch):
-    monkeypatch.setenv("TERRAL_DATA_DIR", str(tmp_path))
-    db.engine.cache_clear()
-    with TestClient(app) as c:
-        yield c
-    db.engine().dispose()
-    db.engine.cache_clear()
 
 
 def create(api, points=FIELD, name="La Vega"):

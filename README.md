@@ -42,6 +42,7 @@ cd web && npm run check && npm test && npm run build
 | `backend/src/terral/geo` | Coordenadas |
 | `backend/src/terral/ign` | Relieve, vegetación y ortofoto |
 | `backend/src/terral/parcels`, `web/src/parcels` | Parcelas: contorno, medidas y API |
+| `backend/src/terral/terrain.py`, `web/src/terrain` | Relieve de cada parcela con alturas del IGN |
 | `backend/src/terral/cadastre.py` | Contorno de una parcela desde el Catastro |
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz |

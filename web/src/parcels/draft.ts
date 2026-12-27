@@ -118,9 +118,10 @@ export function measure({ points, closed }: Shape): Measure {
   return { area, perimeter, problem };
 }
 
-const number = (v: number, digits = 0) =>
+export const formatDecimal = (v: number, digits = 0) =>
   v.toLocaleString("es-ES", { maximumFractionDigits: digits, useGrouping: "always" });
 
 export const formatArea = (m2: number) =>
-  m2 >= 10_000 ? `${number(m2 / 10_000, 2)} ha` : `${number(m2)} m²`;
-export const formatLength = (m: number) => (m >= 1000 ? `${number(m / 1000, 2)} km` : `${number(m)} m`);
+  m2 >= 10_000 ? `${formatDecimal(m2 / 10_000, 2)} ha` : `${formatDecimal(m2)} m²`;
+export const formatLength = (m: number) =>
+  m >= 1000 ? `${formatDecimal(m / 1000, 2)} km` : `${formatDecimal(m)} m`;

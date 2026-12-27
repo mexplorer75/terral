@@ -4,15 +4,15 @@
 ortofoto, recarga la página y todo sigue ahí.
 
 Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, identidad visual inicial y los
-**pasos 1, 2 y 3** (guardar, dibujar y buscar). Siguiente en la lista: el paso 4, el relieve.
+**pasos 1 a 4** (guardar, dibujar, buscar y relieve). Siguiente en la lista: el paso 5, la ortofoto.
 
 | Paso | Qué se construye | Se acepta cuando |
 |---|---|---|
 | 1. Parcelas ✓ | Tablas y API para crear, leer, editar y borrar; superficie y medidas geodésicas en el servidor | Un contorno que se cruza se rechaza; la superficie coincide con `pyproj.Geod` |
 | 2. Dibujo ✓ | Poner, mover, insertar y quitar vértices; deshacer; medidas en vivo; ratón, táctil y teclado | Al guardar y recargar, los vértices no se mueven más de 1 cm |
 | 3. Búsqueda ✓ | Pueblo, vía, dirección o código postal con CartoCiudad; referencia catastral con el Catastro; coordenadas | «Motril» lleva a Motril. `candidates` devuelve 0,0: la posición sale de `find` |
-| 4. Relieve | El servidor remuestrea el MDT a teselas del marco local; caché en disco y bordes sin grietas | Los vértices coinciden con el MDT interpolado; un fallo del IGN da un error claro |
-| 5. Ortofoto | Foto remuestreada a la misma tesela local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
+| 4. Relieve ✓ | El servidor remuestrea el MDT a una rejilla del marco local, con caché en disco | Los vértices coinciden con el MDT interpolado; un fallo del IGN da un error claro |
+| 5. Ortofoto | Foto remuestreada al mismo marco local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
 | 6. Escena | Malla, corte por el contorno con faldón, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
 | 7. Mapa y 3D | Cambio de vista con transición, sin recargar la escena | Ida y vuelta conserva parcela y cámara |
 | 8. Cierre | Errores, carga progresiva, móvil y prueba de extremo a extremo | Se cumple la definición de arriba en tres parcelas: llana, en ladera y en Canarias |
@@ -38,6 +38,14 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - Rigen los límites de cualquier parcela (1000 m de lado, 500 vértices). De una parcela con huecos o varios trozos solo entra el borde del mayor, y se avisa.
 - La referencia catastral no se guarda con la parcela.
 
+## Notas del paso 4
+
+- Una sola rejilla por parcela en vez de las teselas y niveles previstos: con 1 km de lado como máximo y 50 m de margen son menos de 200 000 puntos (unos 800 kB), y no hay bordes que casar. La ortofoto sí puede necesitar teselas.
+- Paso de 2,5 m. El dato del IGN es de 5 m; el paso menor no añade detalle, solo evita perderlo al girar la malla: error medio de 1 a 2 cm, frente a 3-7 cm con paso de 5 m. En roturas bruscas de pendiente puede llegar a 1 m (Tenerife).
+- Donde el IGN no tiene dato queda `NaN`, y no se dan altitud ni pendiente si falta algo dentro del contorno. En el mar el IGN devuelve 0.
+- Se guarda en `data/terrain/`. Cambia de clave con el contorno; al editar o borrar se elimina el anterior.
+- La pendiente es la media del terreno de 5 m: no recoge muros ni escalones de bancal.
+
 ## Objetivos de rendimiento
 
 Son metas por medir, no resultados:
@@ -51,8 +59,8 @@ Son metas por medir, no resultados:
 | Ruta | Uso |
 |---|---|
 | `POST /api/parcels`, `GET`, `PATCH`, `DELETE /api/parcels/{id}` | Parcelas; fija el origen local al crear |
-| `GET /api/parcels/{id}/terrain` | Origen, niveles, fuentes y lista de teselas |
-| `GET /api/parcels/{id}/terrain/{nivel}/{x}/{z}` | Alturas `float32` |
-| `GET /api/parcels/{id}/ortho/{nivel}/{x}/{z}` | Imagen de la misma tesela |
+| `GET /api/parcels/{id}/terrain` ✓ | Rejilla, clave, fuente y resumen (altitud y pendiente) |
+| `GET /api/parcels/{id}/terrain/{clave}` ✓ | Alturas `float32` |
+| `GET /api/parcels/{id}/ortho/…` | Ortofoto en el mismo marco; se define en el paso 5 |
 
 Quedan fuera de esta fase árboles, sensores, avatares, invernaderos y cuentas de usuario.
