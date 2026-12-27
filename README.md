@@ -1,35 +1,71 @@
 # Terral
 
-Gemelo digital agrícola en 3D que se puede recorrer. «Terral» es un nombre provisional.
+**Tu finca en 3D, con su relieve y su foto aérea reales, para recorrerla a pie o a vuelo de pájaro desde el navegador.**
 
-**Estado:** se pueden buscar lugares y dibujar, guardar, editar y borrar parcelas sobre cartografía real del
-IGN, y verlas en 3D con su relieve, su foto aérea y los árboles que se ven en ella. La
-[fase 1](docs/01-plan-fase-1.md) está cerrada; de la fase 2 están hechos los [árboles](docs/02-arboles.md),
-que se pueden corregir a mano, los [sensores](docs/03-sensores.md), listos para recibir lecturas reales, y los
-[elementos de la finca](docs/04-finca.md): caminos, balsas, casetas, vallas y bancales. De la fase 3, se puede
-[recorrer a pie o volando](docs/05-paseo.md). La vista 3D se puede ver como foto o como [dibujo](docs/06-dibujo.md). El botón «i», junto al nombre, explica cada
-función dentro de la aplicación (`web/src/ui/Guide.tsx`): si una cambia, hay que cambiarla también ahí.
+![Un cernícalo sobrevuela una finca en ladera; a mitad de vuelo la vista pasa de foto aérea a dibujo](docs/img/vuelo.gif)
 
-Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
+Dibuja una parcela sobre el mapa, o tráela con su referencia catastral, y Terral levanta su terreno con los datos abiertos del
+Instituto Geográfico Nacional. Encima colocas lo que hay de verdad: árboles, caminos, balsas, casetas, vallas, bancales y sensores.
 
-## Arrancar
+| Foto | Dibujo |
+|---|---|
+| ![La finca con su foto aérea](docs/img/foto.jpg) | ![La misma finca como un dibujo](docs/img/dibujo.jpg) |
+| **A pie, entre muros de bancal** | **Bancales marcados con líneas** |
+| ![Una persona con sombrero camina ante dos muros de piedra](docs/img/caminar.jpg) | ![Bancales de piedra en la ladera](docs/img/bancales.jpg) |
 
-Hace falta [uv](https://docs.astral.sh/uv/) y Node.js 24 o posterior.
+<sub>Relieve y foto: CC BY 4.0 scne.es. El recuadro de la parcela es de ejemplo, y los caminos, la balsa, las casetas y los
+bancales se han puesto a mano para enseñar la aplicación.</sub>
+
+## Qué se puede hacer
+
+- **Buscar** un pueblo, un camino o una referencia catastral, y traer el contorno del Catastro.
+- **Dibujar parcelas** sobre la foto aérea, con su superficie, su perímetro y su pendiente.
+- **Verlas en 3D**, como foto o como dibujo, pasando del mapa a la escena sin cortes.
+- **Árboles** buscados en la foto aérea, que se corrigen a mano: quitar, añadir, mover y cambiar de tamaño.
+- **Bancales:** trazas una línea en la cuesta y ahí sale el muro, con el terreno llano a cada lado.
+- **Caminos, balsas, casetas y vallas** apoyados en el terreno.
+- **Sensores** con su clave, listos para recibir lecturas de aparatos reales.
+- **Caminar o volar** por la finca, con teclado o con el dedo.
+
+El botón «i», junto al nombre, explica cada función dentro de la aplicación.
+
+## Ponerlo en marcha
+
+Hace falta [uv](https://docs.astral.sh/uv/), Node.js 24 o posterior y conexión a internet. No hacen falta claves ni cuentas.
+
+Con el repositorio descargado, arranca el servidor:
 
 ```bash
-cd backend && uv run uvicorn terral.app:app --reload --port 8100
+cd backend && uv run uvicorn terral.app:app --port 8100
 ```
 
-En otra terminal:
+Y en otra terminal, la web:
 
 ```bash
 cd web && npm install && npm run dev
 ```
 
-Abre <http://localhost:5180>. Para tener otra copia a la vez, con otros datos, cambia los puertos y usa `TERRAL_DATA_DIR` en la API y
-`TERRAL_API` (su dirección) en la web.
+Abre <http://localhost:5180>.
 
-## Comprobar
+Las parcelas se guardan en `data/terral.db`, fuera de git. Para tener otra copia a la vez, cambia los puertos y usa
+`TERRAL_DATA_DIR` (la carpeta de datos) en el servidor y `TERRAL_API` (su dirección) en la web.
+
+## Qué no hace, y qué es estimado
+
+- **No tiene usuarios ni contraseñas.** Está pensado para usarse en tu ordenador: no lo dejes abierto en internet.
+- **Los árboles se buscan con un filtro de imagen, no con inteligencia artificial**, y falla: puede faltar o sobrar alguno.
+- **El relieve tiene un punto cada 5 metros.** No distingue muros; por eso los bancales se marcan a mano y su alto es una estimación.
+- **No inventa lecturas.** Un sensor sin aparato conectado pone «Sin lecturas».
+- Solo funciona en España. El Catastro que consulta no incluye el País Vasco ni Navarra; allí, el contorno se dibuja a mano.
+- «Terral» es un nombre provisional.
+
+**Por hacer:** un gato como tercer avatar e invernaderos en los que se pueda entrar.
+
+## Cómo está hecho
+
+Servidor en Python con FastAPI y SQLite. Web en React y TypeScript, con MapLibre para el mapa y Three.js para el 3D.
+
+Las pruebas:
 
 ```bash
 cd backend && uv run ruff check . && uv run pytest
@@ -39,17 +75,10 @@ cd backend && uv run ruff check . && uv run pytest
 cd web && npm run check && npm test && npm run build
 ```
 
-El recorrido completo en un navegador, en escritorio y en tamaño móvil. Usa el Chrome instalado:
+`uv run pytest -m "not red"` salta las que consultan al IGN y al Catastro. `npm run e2e` hace el recorrido completo en un
+navegador, en escritorio y en tamaño móvil, con el Chrome instalado; `npm run e2e:real` lo hace con los servicios de verdad.
 
-```bash
-cd web && npm run e2e
-```
-
-`npm run e2e:real` hace lo mismo con el IGN y el Catastro de verdad y tres parcelas.
-
-`uv run pytest -m "not red"` salta las pruebas que consultan al IGN.
-
-## Dónde está cada cosa
+### Dónde está cada cosa
 
 | Carpeta | Contenido |
 |---|---|
@@ -65,10 +94,13 @@ cd web && npm run e2e
 | `web/src/avatar` | La persona y el pájaro, cómo se mueven, los choques y la cámara que los sigue |
 | `backend/src/terral/cadastre.py` | Contorno de una parcela desde el Catastro |
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
-| `web/src/map`, `web/src/ui` | Mapa e interfaz |
+| `web/src/map`, `web/src/ui` | Mapa e interfaz. La guía del botón «i» está en `Guide.tsx`: si cambia una función, hay que cambiarla también ahí |
 | `contracts` | Casos que servidor y navegador deben cumplir por igual |
 | `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md), [dibujo](docs/06-dibujo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
 
-## Licencia
+## Créditos y licencia
 
-[GPL-3.0](LICENSE). Datos y recursos de terceros en [CREDITOS.md](CREDITOS.md).
+Terral nació de estudiar [Demeter](https://github.com/MarioHernandezDev/demeter), un proyecto en equipo, y toma de él los tipos y los
+límites de los sensores. El detalle, junto con los datos y recursos de terceros, está en [CREDITOS.md](CREDITOS.md).
+
+Licencia [GPL-3.0](LICENSE).
