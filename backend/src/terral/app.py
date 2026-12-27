@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from terral import db
 from terral.parcels.routes import router as parcels
+from terral.places import router as places
 
 
 @asynccontextmanager
@@ -18,6 +19,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Terral", version="0.1.0", lifespan=lifespan)
 app.include_router(parcels)
+app.include_router(places)
 
 
 class Health(BaseModel):

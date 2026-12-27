@@ -4,13 +4,13 @@
 ortofoto, recarga la página y todo sigue ahí.
 
 Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, identidad visual inicial y los
-**pasos 1 y 2** (guardar y dibujar parcelas). Siguiente en la lista: el paso 4, el relieve.
+**pasos 1, 2 y 3** (guardar, dibujar y buscar). Siguiente en la lista: el paso 4, el relieve.
 
 | Paso | Qué se construye | Se acepta cuando |
 |---|---|---|
 | 1. Parcelas ✓ | Tablas y API para crear, leer, editar y borrar; superficie y medidas geodésicas en el servidor | Un contorno que se cruza se rechaza; la superficie coincide con `pyproj.Geod` |
 | 2. Dibujo ✓ | Poner, mover, insertar y quitar vértices; deshacer; medidas en vivo; ratón, táctil y teclado | Al guardar y recargar, los vértices no se mueven más de 1 cm |
-| 3. Búsqueda | Municipio, dirección o coordenadas con CartoCiudad | «Motril» lleva a Motril. `candidates` devuelve 0,0: la posición sale de `find` |
+| 3. Búsqueda ✓ | Pueblo, vía, dirección o código postal con CartoCiudad; referencia catastral con el Catastro; coordenadas | «Motril» lleva a Motril. `candidates` devuelve 0,0: la posición sale de `find` |
 | 4. Relieve | El servidor remuestrea el MDT a teselas del marco local; caché en disco y bordes sin grietas | Los vértices coinciden con el MDT interpolado; un fallo del IGN da un error claro |
 | 5. Ortofoto | Foto remuestreada a la misma tesela local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
 | 6. Escena | Malla, corte por el contorno con faldón, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
@@ -26,6 +26,13 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - No hay cuentas ni permisos: quien llegue a la API puede leer y borrar todo. No publicar el servidor así.
 - Las tablas se crean solas al arrancar. En cuanto cambie una tabla con datos hará falta un sistema de migraciones.
 - Pendiente: en iPhone no hay gesto para quitar una esquina (en el resto, clic derecho, pulsación larga o Supr).
+
+## Notas del paso 3
+
+- CartoCiudad no ordena bien: para «Calle Nueva 5, Motril» pone antes un pueblo de Álava. El servidor pone delante lo que contiene todo lo escrito.
+- CartoCiudad no encuentra referencias catastrales. Se consultan al Catastro, tanto rústicas como urbanas, con los 14 primeros caracteres.
+- Lo que se escribe en el buscador se envía a esos servicios públicos, salvo las coordenadas.
+- El Catastro no cubre el País Vasco ni Navarra, que tienen el suyo.
 
 ## Objetivos de rendimiento
 

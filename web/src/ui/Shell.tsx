@@ -1,12 +1,16 @@
 import type { Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BRAND } from "../brand";
+import { flyToBox } from "../map/camera";
 import { DraftLayer } from "../map/DraftLayer";
 import { MapView } from "../map/MapView";
 import { ParcelLayer } from "../map/ParcelLayer";
+import { PlacePin } from "../map/PlacePin";
 import type { BaseLayer } from "../map/style";
 import { createParcel, deleteParcel, listParcels, type Parcel, updateParcel } from "../parcels/api";
 import { addPoint, commit, type Draft, redo, type Shape, startDraft, toRing, undo } from "../parcels/draft";
+import type { Position } from "../places/api";
+import { SearchBox } from "../places/SearchBox";
 import { Coordinates } from "./Coordinates";
 import { DetailPanel, DrawPanel, ListPanel } from "./panels";
 
@@ -22,14 +26,7 @@ function showParcel(map: MapLibre, parcel: Parcel) {
   const ring = parcel.boundary.coordinates[0];
   const lons = ring.map((p) => p[0]);
   const lats = ring.map((p) => p[1]);
-  const wide = map.getContainer().clientWidth > 700;
-  map.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
-    padding: wide
-      ? { left: 380, top: 90, right: 60, bottom: 60 }
-      : { left: 30, top: 80, right: 30, bottom: 330 },
-    maxZoom: 19,
-    duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900,
-  });
+  flyToBox(map, [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]);
 }
 
 export function Shell() {
@@ -41,6 +38,7 @@ export function Shell() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [preview, setPreview] = useState<Shape | null>(null);
 
+  const [place, setPlace] = useState<Position | null>(null);
   const crosshair = useRef<HTMLDivElement>(null);
 
   const selected = parcels?.find((p) => p.id === selectedId) ?? null;
@@ -178,6 +176,7 @@ export function Shell() {
             onSelect={drawing ? null : setSelectedId}
           />
           {shape && <DraftLayer map={map} shape={shape} onPreview={setPreview} onCommit={change} />}
+          {place && <PlacePin map={map} place={place} />}
           <Coordinates map={map} />
         </>
       )}
@@ -186,6 +185,7 @@ export function Shell() {
         <img src="/marca.svg" alt="" width="40" height="40" />
         <h1>{BRAND}</h1>
       </header>
+      <SearchBox onFound={setPlace} />
       <fieldset className="bases">
         <legend className="sr-only">Fondo del mapa</legend>
         {BASES.map(([id, label]) => (

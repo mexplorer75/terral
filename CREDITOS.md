@@ -4,6 +4,8 @@
 
 Relieve, vegetación, ortofoto PNOA y mapa base: **CC BY 4.0 scne.es** (Instituto Geográfico Nacional / Sistema Cartográfico Nacional).
 
+Búsqueda de lugares: CartoCiudad, CC BY 4.0 scne.es. Referencias catastrales: Dirección General del Catastro.
+
 ## Código
 
 Terral parte del estudio de [Demeter](https://github.com/MarioHernandezDev/demeter) (GPL-3.0), de su equipo de autores.

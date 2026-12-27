@@ -34,7 +34,8 @@ body,
 .brand,
 .bases,
 .coords,
-.panel {
+.panel,
+.search {
   position: absolute;
   z-index: 1;
   margin: 0;
@@ -270,6 +271,90 @@ body,
 .handle.dragging {
   cursor: grabbing;
 }
+.search {
+  z-index: 2;
+  top: var(--hueco);
+  left: 180px;
+  width: min(400px, calc(100% - 420px));
+}
+.search svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding-left: 14px;
+  color: var(--tinta-2);
+}
+.search-field:focus-within {
+  border-radius: var(--radio);
+  outline: 3px solid var(--azulete);
+}
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.search-field input::placeholder {
+  color: var(--tinta-2);
+  opacity: 1;
+}
+.search-field button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.places {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 6px;
+  border-top: 1px solid var(--cal-2);
+}
+.places > div {
+  display: grid;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.places > div:hover,
+.places > [aria-selected="true"] {
+  background: var(--cal-2);
+}
+.places-message {
+  margin: 0;
+  padding: 12px 14px;
+  border-top: 1px solid var(--cal-2);
+}
+.pin {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--almagre);
+  box-shadow: var(--sombra);
+  pointer-events: none;
+}
 .crosshair {
   position: absolute;
   top: 50%;
@@ -291,6 +376,11 @@ body,
   clip-path: inset(50%);
 }
 @media (max-width: 700px) {
+  .search {
+    top: 72px;
+    left: 8px;
+    width: calc(100% - 16px);
+  }
   .coords {
     display: none;
   }
