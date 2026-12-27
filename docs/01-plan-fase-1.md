@@ -3,8 +3,7 @@
 **Terminada cuando** alguien busca un lugar, dibuja una parcela real, la guarda, la ve en 3D con su relieve y su
 ortofoto, recarga la página y todo sigue ahí.
 
-Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, identidad visual inicial y los
-**pasos 1 a 7** (guardar, dibujar, buscar, relieve, ortofoto, escena y paso de mapa a 3D). Siguiente en la lista: el paso 8, el cierre.
+**Cerrada el 27 de diciembre de 2026**, con los ocho pasos hechos. Lo que queda sin comprobar está en las notas del paso 8.
 
 | Paso | Qué se construye | Se acepta cuando |
 |---|---|---|
@@ -15,7 +14,7 @@ Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, 
 | 5. Ortofoto ✓ | Foto remuestreada al mismo marco local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
 | 6. Escena ✓ | Malla con 50 m de alrededor atenuados, bloque de tierra, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
 | 7. Mapa y 3D ✓ | Cambio de vista con transición, sin recargar la escena | Ida y vuelta conserva parcela y cámara |
-| 8. Cierre | Errores, carga progresiva, móvil y prueba de extremo a extremo | Se cumple la definición de arriba en tres parcelas: llana, en ladera y en Canarias |
+| 8. Cierre ✓ | Errores, carga progresiva, móvil y prueba de extremo a extremo | Se cumple la definición de arriba en tres parcelas: llana, en ladera y en Canarias |
 
 Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier momento después del paso 2.
 
@@ -25,7 +24,7 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - El origen de la escena se fija al crear la parcela y no se mueve al editarla.
 - No hay cuentas ni permisos: quien llegue a la API puede leer y borrar todo. No publicar el servidor así.
 - Las tablas se crean solas al arrancar. En cuanto cambie una tabla con datos hará falta un sistema de migraciones.
-- Pendiente: en iPhone no hay gesto para quitar una esquina (en el resto, clic derecho, pulsación larga o Supr).
+- Una esquina se quita con clic derecho, con Supr o manteniéndola pulsada con el dedo.
 
 ## Notas del paso 3
 
@@ -71,6 +70,26 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - Al volver al mapa la escena se esconde, no se destruye: conserva terreno, foto y cámara mientras no se cambie de parcela o se edite. Al recargar la página la cámara vuelve a la vista general.
 - Hasta que está la foto (2,5 s de espera como mucho) se sigue viendo el mapa. Si falla el relieve, el aviso sale sobre el mapa.
 - Con «reducir movimiento» activado en el sistema no hay vuelo ni fundido.
+
+## Notas del paso 8
+
+Pruebas de recorrido en `web/e2e`, en escritorio y en tamaño móvil, sobre la versión de producción:
+
+- `npm run e2e` imita al IGN y al Catastro (`backend/tests/e2e_server.py`): no necesita internet y va también en la integración continua. Recorre buscar, dibujar, guardar, ver en 3D, girar, volver, recargar y borrar, y provoca los fallos de abajo.
+- `npm run e2e:real` consulta los servicios de verdad con tres parcelas del Catastro y deja capturas en `web/e2e/capturas`: llana (18178A00500032, Santa Fe, 1 % de pendiente), ladera (18142A01800047, Motril, 30 %) y Canarias (38017A03000206, Granadilla de Abona, 42 %).
+
+Errores:
+
+- Las consultas al IGN y al Catastro que se cortan o dan un 502, 503 o 504 se repiten una vez. El buscador espera 8 s por intento; el resto, 20 s.
+- Si no llegan las teselas del mapa, sale un aviso con «Reintentar». Fuera de España no hay teselas y no se avisa.
+- Sin gráficos 3D en el navegador, se explica y la lista de parcelas sigue funcionando. Un fallo inesperado muestra un mensaje, no una página en blanco.
+- Si el móvil retira la gráfica a la página y la devuelve, el terreno se vuelve a pintar.
+
+Móvil: el panel reserva sitio para los datos del relieve; antes crecía al llegar y tapaba parte de la parcela.
+
+Carga progresiva: se ve el mapa hasta que hay terreno, y el terreno sin foto si esta tarda más de 2,5 s.
+
+Sin comprobar: un teléfono de verdad (gestos y fluidez) y Safari. Las pruebas usan Chrome y dibujan sin tarjeta gráfica, así que no miden la fluidez.
 
 ## Objetivos de rendimiento
 

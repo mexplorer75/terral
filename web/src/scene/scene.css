@@ -84,17 +84,6 @@
   background: rgb(251 252 254 / 0.8);
   font-size: 12px;
 }
-.with-touch {
-  display: none;
-}
-@media (pointer: coarse) {
-  .with-mouse {
-    display: none;
-  }
-  .with-touch {
-    display: inline;
-  }
-}
 @media (max-width: 700px) {
   .scene .panel {
     top: 72px;

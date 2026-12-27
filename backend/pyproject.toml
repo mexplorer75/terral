@@ -33,3 +33,5 @@ markers = ["red: llama a servicios públicos del IGN (necesita internet)"]
 line-length = 116
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+[tool.ruff.lint.per-file-ignores]
+"tests/e2e_server.py" = ["E402"]  # la carpeta de datos se fija antes de importar

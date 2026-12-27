@@ -3,7 +3,7 @@
 Gemelo digital agrícola en 3D que se puede recorrer. «Terral» es un nombre provisional.
 
 **Estado:** se pueden buscar lugares y dibujar, guardar, editar y borrar parcelas sobre cartografía real del
-IGN, y verlas en 3D con su relieve y su foto aérea. Queda cerrar la [fase 1](docs/01-plan-fase-1.md).
+IGN, y verlas en 3D con su relieve y su foto aérea. La [fase 1](docs/01-plan-fase-1.md) está cerrada.
 
 Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
 
@@ -33,6 +33,14 @@ cd backend && uv run ruff check . && uv run pytest
 ```bash
 cd web && npm run check && npm test && npm run build
 ```
+
+El recorrido completo en un navegador, en escritorio y en tamaño móvil. Usa el Chrome instalado:
+
+```bash
+cd web && npm run e2e
+```
+
+`npm run e2e:real` hace lo mismo con el IGN y el Catastro de verdad y tres parcelas.
 
 `uv run pytest -m "not red"` salta las pruebas que consultan al IGN.
 

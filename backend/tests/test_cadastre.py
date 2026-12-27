@@ -50,7 +50,7 @@ def test_no_existe_o_no_se_entiende():
 ])
 def test_api(monkeypatch, raw, status, text):
     fake = httpx.MockTransport(lambda _: httpx.Response(200, content=raw))
-    monkeypatch.setattr(places, "new_client", lambda: httpx.Client(transport=fake))
+    monkeypatch.setattr(places, "new_client", lambda **_: httpx.Client(transport=fake))
     r = TestClient(app).get("/api/places/outline", params={"ref": "18142A01800047"})
     assert r.status_code == status
     assert text in r.text

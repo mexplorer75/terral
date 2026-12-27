@@ -185,6 +185,11 @@ body,
 .row button {
   padding: 0 8px;
 }
+.relief {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
 .facts {
   display: grid;
   gap: 6px;
@@ -351,6 +356,48 @@ body,
   padding: 12px 14px;
   border-top: 1px solid var(--cal-2);
 }
+.with-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .with-mouse {
+    display: none;
+  }
+  .with-touch {
+    display: inline;
+  }
+}
+.map-trouble {
+  position: absolute;
+  z-index: 1;
+  bottom: 40px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radio);
+  background: var(--cal);
+  box-shadow: var(--sombra);
+  transform: translateX(-50%);
+}
+.map-trouble button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--cal-2);
+  color: var(--tinta);
+  font: inherit;
+  cursor: pointer;
+}
+.handle {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 .small {
   font-size: 13px;
 }
@@ -392,6 +439,14 @@ body,
   clip-path: inset(50%);
 }
 @media (max-width: 700px) {
+  /* Sitio para los datos del relieve antes de que lleguen: si el panel creciera, taparía la parcela. */
+  .relief {
+    min-height: 92px;
+  }
+  .map-trouble {
+    top: 132px;
+    bottom: auto;
+  }
   .search {
     top: 72px;
     left: 8px;

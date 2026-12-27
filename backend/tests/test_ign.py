@@ -61,6 +61,34 @@ def test_el_wms_puede_fallar_con_un_200():
             coverages.fetch_ortho(c, (0, 0, 1, 1), 25830, 10, 10)
 
 
+@pytest.mark.parametrize("first", [httpx.ReadTimeout("colgado"), httpx.Response(503)], ids=["cuelgue", "503"])
+def test_un_tropiezo_se_reintenta_una_vez(first):
+    answers = [first, httpx.Response(200, text="ok")]
+
+    def handler(_):
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    with httpx.Client(transport=coverages.SecondChance(httpx.MockTransport(handler))) as c:
+        assert c.get("http://x").text == "ok"
+    assert answers == []
+
+
+def test_no_insiste_mas_de_una_vez():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        raise httpx.ConnectError("caído")
+
+    with httpx.Client(transport=coverages.SecondChance(httpx.MockTransport(handler))) as c:
+        with pytest.raises(httpx.ConnectError):
+            c.get("http://x")
+    assert len(calls) == 2
+
+
 @pytest.mark.red
 @pytest.mark.parametrize("coverage,bbox", [
     (coverages.TERRAIN, (452001, 4066003, 452290, 4066288)),

@@ -64,7 +64,7 @@ def test_textos_legibles_y_cero_no_es_posicion():
 
 def test_si_el_servicio_falla_lo_dice(monkeypatch):
     down = httpx.MockTransport(lambda _: httpx.Response(500))
-    monkeypatch.setattr(places, "new_client", lambda: httpx.Client(transport=down))
+    monkeypatch.setattr(places, "new_client", lambda **_: httpx.Client(transport=down))
     r = TestClient(app).get("/api/places", params={"q": "Motril"})
     assert r.status_code == 502
     assert "no responde" in r.json()["detail"]
@@ -72,7 +72,7 @@ def test_si_el_servicio_falla_lo_dice(monkeypatch):
 
 def test_sin_resultados(monkeypatch):
     empty = httpx.MockTransport(lambda _: httpx.Response(200))
-    monkeypatch.setattr(places, "new_client", lambda: httpx.Client(transport=empty))
+    monkeypatch.setattr(places, "new_client", lambda **_: httpx.Client(transport=empty))
     assert TestClient(app).get("/api/places", params={"q": "asdfqwer"}).json() == []
 
 

@@ -30,6 +30,7 @@ const ARROWS: Record<string, [east: number, north: number]> = {
 };
 const STEP_M = 0.5;
 const BIG_STEP_M = 5;
+const LONG_PRESS_MS = 550;
 
 /** Contorno en edición. Las esquinas son botones: se arrastran, se tocan y se usan con el teclado. */
 export function DraftLayer({ map, ...props }: Props) {
@@ -112,15 +113,19 @@ export function DraftLayer({ map, ...props }: Props) {
       });
       button.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (held()) return;
         const { shape: s, onCommit } = latest.current;
         // Al hacer doble clic en el mapa, el segundo cae sobre la esquina recién puesta.
         const doubled = e.detail > 1 && i === s.points.length - 1;
         if ((i === 0 || doubled) && canClose(s)) onCommit({ ...s, closed: true });
       });
+      const remove = () => latest.current.onCommit(removePoint(latest.current.shape, i));
+      const held = onLongPress(button, remove);
       button.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        latest.current.onCommit(removePoint(latest.current.shape, i));
+        // Con el dedo ya lo atiende la pulsación larga; en iPhone este evento ni siquiera llega.
+        if ((e as PointerEvent).pointerType !== "touch") remove();
       });
       button.addEventListener("keydown", (e) => {
         const { shape: s, onCommit } = latest.current;
@@ -184,6 +189,29 @@ function sync(map: MapLibre, markers: Marker[], points: LonLat[], create: (i: nu
     if (m) m.setLngLat(p);
     else markers.push(create(i).setLngLat(p).addTo(map));
   });
+}
+
+/** Avisa al mantener el dedo quieto. Lo que devuelve dice si el toque que acaba de terminar fue largo. */
+function onLongPress(button: HTMLElement, action: () => void) {
+  let timer = 0;
+  let start = [0, 0];
+  let long = false;
+  const cancel = () => clearTimeout(timer);
+  button.addEventListener("pointerdown", (e) => {
+    long = false;
+    if (e.pointerType !== "touch") return;
+    start = [e.clientX, e.clientY];
+    timer = window.setTimeout(() => {
+      long = true;
+      action();
+    }, LONG_PRESS_MS);
+  });
+  button.addEventListener("pointermove", (e) => {
+    if (Math.hypot(e.clientX - (start[0] ?? 0), e.clientY - (start[1] ?? 0)) > 8) cancel();
+  });
+  button.addEventListener("pointerup", cancel);
+  button.addEventListener("pointercancel", cancel);
+  return () => long;
 }
 
 function handle(kind: string, on: { drag: (p: LonLat) => void; drop: (p: LonLat) => void }) {

@@ -9,3 +9,5 @@ __pycache__/
 /data/
 *.tsbuildinfo
 .DS_Store
+test-results/
+/web/e2e/capturas/

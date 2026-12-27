@@ -57,9 +57,16 @@ export function Ground({ field, ring, photo }: Props) {
 
   // Nada se mueve: las sombras se calculan una vez por terreno y no en cada fotograma.
   useEffect(() => {
+    const redraw = () => {
+      gl.shadowMap.needsUpdate = true;
+      invalidate();
+    };
     gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.needsUpdate = true;
-    invalidate();
+    redraw();
+    // Los móviles quitan la gráfica a las páginas en segundo plano; al devolverla hay que volver a pintar.
+    const canvas = gl.domElement;
+    canvas.addEventListener("webglcontextrestored", redraw);
+    return () => canvas.removeEventListener("webglcontextrestored", redraw);
   }, [gl, invalidate, top]);
 
   const center = [

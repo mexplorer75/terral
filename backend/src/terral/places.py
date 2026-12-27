@@ -194,7 +194,8 @@ router = APIRouter(prefix="/api/places", tags=["lugares"])
 
 
 def client() -> Iterator[httpx.Client]:
-    with new_client() as c:
+    # Suelen contestar en medio segundo; si no, están colgados y compensa repetir pronto.
+    with new_client(read_timeout=8) as c:
         try:
             yield c
         except (httpx.HTTPError, PlacesDown, CadastreError) as e:

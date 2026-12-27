@@ -101,7 +101,9 @@ export function DetailPanel({ parcel, onBack, onOpen3d, onEdit, onDelete }: Deta
           ["Largo y ancho", `${formatLength(parcel.length_m)} × ${formatLength(parcel.width_m)}`],
         ]}
       />
-      <ReliefFacts parcel={parcel} />
+      <div className="relief">
+        <ReliefFacts parcel={parcel} />
+      </div>
       <button type="button" className="primary" onClick={onOpen3d}>
         Ver en 3D
       </button>
@@ -176,7 +178,13 @@ export function DrawPanel(props: DrawProps) {
       />
       <Notice>{props.notice}</Notice>
       <p className={problem && shape.closed ? "hint" : "muted"}>
-        {problem ?? "Arrastra las esquinas para ajustar. Clic derecho o Supr quita una."}
+        {problem ?? (
+          <>
+            Arrastra las esquinas para ajustar.{" "}
+            <span className="with-mouse">Clic derecho o Supr quita una.</span>
+            <span className="with-touch">Mantén pulsada una para quitarla.</span>
+          </>
+        )}
       </p>
       <div className="row">
         <button type="button" onClick={props.onUndo} disabled={draft.past.length === 0}>

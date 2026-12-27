@@ -12,7 +12,6 @@ from terral.ign import asc
 BBox = tuple[float, float, float, float]  # oeste, sur, este, norte, en metros del EPSG
 
 USER_AGENT = "geodata-client/1.0"
-TIMEOUT = httpx.Timeout(30, connect=10)
 
 ORTHO_URL = "https://www.ign.es/wms-inspire/pnoa-ma"
 ORTHO_MAX_PX = 4096  # MaxWidth / MaxHeight del WMS
@@ -103,5 +102,30 @@ def fetch_ortho(client: httpx.Client, bbox: BBox, epsg: int, width: int, height:
     return r.content
 
 
-def new_client() -> httpx.Client:
-    return httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT, follow_redirects=True)
+class SecondChance(httpx.BaseTransport):
+    """Repite una vez lo que se corta, se cuelga o da un error pasajero: a estos servicios les pasa a menudo."""
+
+    def __init__(self, inner: httpx.BaseTransport) -> None:
+        self.inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        try:
+            response = self.inner.handle_request(request)
+        except httpx.TransportError:
+            return self.inner.handle_request(request)
+        if response.status_code not in (502, 503, 504):
+            return response
+        response.close()
+        return self.inner.handle_request(request)
+
+    def close(self) -> None:
+        self.inner.close()
+
+
+def new_client(read_timeout: float = 20) -> httpx.Client:
+    return httpx.Client(
+        headers={"User-Agent": USER_AGENT},
+        timeout=httpx.Timeout(read_timeout, connect=8),
+        follow_redirects=True,
+        transport=SecondChance(httpx.HTTPTransport()),
+    )
