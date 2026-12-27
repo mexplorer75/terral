@@ -4,7 +4,7 @@
 ortofoto, recarga la página y todo sigue ahí.
 
 Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, identidad visual inicial y los
-**pasos 1 a 6** (guardar, dibujar, buscar, relieve, ortofoto y escena). Siguiente en la lista: el paso 7, unir mapa y 3D.
+**pasos 1 a 7** (guardar, dibujar, buscar, relieve, ortofoto, escena y paso de mapa a 3D). Siguiente en la lista: el paso 8, el cierre.
 
 | Paso | Qué se construye | Se acepta cuando |
 |---|---|---|
@@ -14,7 +14,7 @@ Ya está hecho: marco local, cliente del IGN, mapa con foto aérea y mapa base, 
 | 4. Relieve ✓ | El servidor remuestrea el MDT a una rejilla del marco local, con caché en disco | Los vértices coinciden con el MDT interpolado; un fallo del IGN da un error claro |
 | 5. Ortofoto ✓ | Foto remuestreada al mismo marco local que el relieve, corrigiendo el giro de UTM | Un cruce de caminos cae en el mismo punto en mapa y 3D, con menos de 1 m de error, en Motril y en Menorca |
 | 6. Escena ✓ | Malla con 50 m de alrededor atenuados, bloque de tierra, luz, cielo, sombras y cámara libre | Se rota, acerca y aleja sin atravesar el suelo |
-| 7. Mapa y 3D | Cambio de vista con transición, sin recargar la escena | Ida y vuelta conserva parcela y cámara |
+| 7. Mapa y 3D ✓ | Cambio de vista con transición, sin recargar la escena | Ida y vuelta conserva parcela y cámara |
 | 8. Cierre | Errores, carga progresiva, móvil y prueba de extremo a extremo | Se cumple la definición de arriba en tres parcelas: llana, en ladera y en Canarias |
 
 Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier momento después del paso 2.
@@ -63,6 +63,14 @@ Orden: 1 → 2 → 4 → 5 → 6 → 7. La búsqueda puede hacerse en cualquier 
 - Three.js va en un fichero aparte (257 kB comprimido) que se descarga al entrar en 3D. En pantallas táctiles la foto se reduce a 2048 px.
 - Medido en una gráfica integrada AMD Renoir a 1280 × 800: unos 4 ms por imagen en 3,5 ha y 6 ms en una parcela de 1 km (60 fps exigen menos de 16). El panel donde se probó limita los fotogramas, así que los 60 fps no se han visto directamente. Falta probar en un móvil real.
 - Primera vez en la parcela de 1 km: terreno a los 2,5 s y foto a los 7 s.
+
+## Notas del paso 7
+
+- La cámara 3D arranca enseñando lo mismo que el mapa (centro, escala, giro e inclinación: `poseOfMap`), aparece encima con un fundido y vuela a su sitio en 1,3 s. Al volver hace lo contrario.
+- Empieza con un teleobjetivo de 8° y lo abre hasta 45° por el camino. Así el relieve se ve casi plano al principio y la linde coincide con la del mapa también en cuestas fuertes.
+- Al volver al mapa la escena se esconde, no se destruye: conserva terreno, foto y cámara mientras no se cambie de parcela o se edite. Al recargar la página la cámara vuelve a la vista general.
+- Hasta que está la foto (2,5 s de espera como mucho) se sigue viendo el mapa. Si falla el relieve, el aviso sale sobre el mapa.
+- Con «reducir movimiento» activado en el sistema no hay vuelo ni fundido.
 
 ## Objetivos de rendimiento
 

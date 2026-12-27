@@ -2,7 +2,30 @@
   position: absolute;
   z-index: 3;
   inset: 0;
-  background: #dfe9f3;
+  pointer-events: none;
+}
+.scene.is-active,
+.scene.is-active .scene-canvas {
+  pointer-events: auto;
+}
+/* Aparece sobre el mapa cuando la cámara ya enseña lo mismo que él, y se va igual. */
+.scene-canvas {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.35s ease,
+    visibility 0s 0.35s;
+}
+.is-visible .scene-canvas {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-canvas,
+  .is-visible .scene-canvas {
+    transition: none;
+  }
 }
 .scene canvas {
   cursor: grab;

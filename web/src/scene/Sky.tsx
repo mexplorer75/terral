@@ -5,7 +5,8 @@ const vertexShader = `
 varying vec3 dir;
 void main() {
   dir = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Siempre alrededor de la cámara y detrás de todo, por lejos que esté.
+  gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww;
 }`;
 
 const fragmentShader = `
@@ -34,7 +35,7 @@ const uniforms = {
 /** Cielo despejado. Bajo el horizonte sigue la calima: el terreno es un bloque y no hay mundo alrededor. */
 export function Sky() {
   return (
-    <mesh scale={8000} renderOrder={-1} frustumCulled={false}>
+    <mesh renderOrder={-1} frustumCulled={false}>
       <sphereGeometry args={[1, 32, 24]} />
       <shaderMaterial
         args={[{ uniforms, vertexShader, fragmentShader, side: BackSide, depthWrite: false }]}

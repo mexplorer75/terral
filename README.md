@@ -21,7 +21,8 @@ En otra terminal:
 cd web && npm install && npm run dev
 ```
 
-Abre <http://localhost:5180>.
+Abre <http://localhost:5180>. Para tener otra copia a la vez, con otros datos, cambia los puertos y usa `TERRAL_DATA_DIR` en la API y
+`TERRAL_API` (su dirección) en la web.
 
 ## Comprobar
 

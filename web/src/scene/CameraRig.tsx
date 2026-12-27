@@ -4,6 +4,7 @@ import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneXZ } from "../geo/frame";
 import type { HeightField } from "./heightField";
+import { ease, mix, offsetOf, type Pose, poseFrom } from "./pose";
 
 const CLEARANCE = 2; // metros que la cámara mantiene sobre el suelo
 const TURN = 1.4; // radianes por segundo con Q y E
@@ -22,8 +23,23 @@ const TURNS: Record<string, number> = { KeyQ: 1, KeyE: -1 };
 const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey;
 
+export const NEAR = 0.5;
+const FLIGHT_MS = 1300;
+
+interface Flight {
+  from: Pose;
+  to: Pose;
+  start: number | null;
+  done: (arrived: boolean) => void;
+}
+
 export interface CameraApi {
   north: () => void;
+  /** Vuela desde la vista del mapa hasta donde se dejó la cámara. */
+  enter: (view: Pose) => void;
+  /** Vuela hasta la vista del mapa. Da `false` si algo la interrumpe antes de llegar. */
+  leave: (view: Pose) => Promise<boolean>;
+  ground: (x: number, z: number) => number;
 }
 
 interface Props {
@@ -31,20 +47,23 @@ interface Props {
   ring: SceneXZ[];
   /** Aguja de la brújula: se gira aquí, sin pasar por React en cada fotograma. */
   needle: RefObject<SVGSVGElement | null>;
-  api: RefObject<CameraApi | null>;
+  onReady: (api: CameraApi | null) => void;
 }
 
 /** Cámara libre alrededor de un punto del suelo. Nunca baja del terreno. */
-export function CameraRig({ field, ring, needle, api }: Props) {
+export function CameraRig({ field, ring, needle, onReady }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const dom = useThree((s) => s.gl.domElement);
   const invalidate = useThree((s) => s.invalidate);
   const controls = useRef<OrbitControls>(null);
   const pressed = useRef(new Set<string>());
+  const flight = useRef<Flight>(null);
 
   useLayoutEffect(() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const c = new OrbitControls(camera, dom);
-    c.enableDamping = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    c.enabled = false; // hasta que la cámara aterriza
+    c.enableDamping = !still;
     c.dampingFactor = 0.12;
     c.screenSpacePanning = false; // desplazarse es moverse por el suelo, no por la pantalla
     c.zoomToCursor = true;
@@ -61,33 +80,77 @@ export function CameraRig({ field, ring, needle, api }: Props) {
     const half = Math.tan(MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect);
     const distance = (radius / half) * 0.92;
     const tilt = MathUtils.degToRad(38);
-    c.target.set(x, y, z);
-    camera.position.set(x, y + distance * Math.sin(tilt), z + distance * Math.cos(tilt));
     c.maxDistance = Math.max(distance * 2.5, 400);
-    c.update();
+    // Donde se dejó la cámara; la primera vez, la vista general.
+    let home: Pose = { target: [x, y, z], distance, polar: Math.PI / 2 - tilt, azimuth: 0, fov: camera.fov };
+    let hidden = true;
     const changed = () => invalidate();
     c.addEventListener("change", changed);
     controls.current = c;
-    api.current = {
+
+    const current = () => {
+      const offset = camera.position.clone().sub(c.target);
+      return poseFrom(c.target.toArray(), offset.toArray(), camera.fov);
+    };
+    const place = (p: Pose) => {
+      setView(camera, c.target, p);
+      camera.lookAt(c.target);
+    };
+    const fly = (from: Pose, to: Pose) =>
+      new Promise<boolean>((done) => {
+        flight.current?.done(false);
+        flight.current = null;
+        c.enabled = false;
+        if (still) {
+          place(to);
+          done(true);
+        } else flight.current = { from, to, start: null, done };
+        invalidate();
+      });
+
+    onReady({
+      ground: (px, pz) => groundAt(field, px, pz),
+      enter: async (view) => {
+        if (hidden) place(view);
+        hidden = false;
+        if (await fly(current(), home)) {
+          camera.near = NEAR;
+          camera.updateProjectionMatrix();
+          c.enabled = true;
+          invalidate();
+        }
+      },
+      leave: async (view) => {
+        if (c.enabled) {
+          // Sin frenarla, la inercia del último gesto seguiría pendiente y movería la cámara al volver.
+          c.enableDamping = false;
+          c.update();
+          c.enableDamping = !still;
+          home = current();
+        }
+        hidden = await fly(current(), view);
+        return hidden;
+      },
       north: () => {
         const flat = Math.hypot(camera.position.x - c.target.x, camera.position.z - c.target.z);
         camera.position.set(c.target.x, camera.position.y, c.target.z + flat);
         invalidate();
       },
-    };
-    invalidate();
+    });
     return () => {
+      flight.current?.done(false);
+      flight.current = null;
       c.removeEventListener("change", changed);
       c.dispose();
       controls.current = null;
-      api.current = null;
+      onReady(null);
     };
-  }, [camera, dom, field, ring, invalidate, api]);
+  }, [camera, dom, field, ring, invalidate, onReady]);
 
   useEffect(() => {
     const keys = pressed.current;
     const down = (e: KeyboardEvent) => {
-      if (typing(e) || !(e.code in MOVES || e.code in TURNS)) return;
+      if (!controls.current?.enabled || typing(e) || !(e.code in MOVES || e.code in TURNS)) return;
       e.preventDefault();
       keys.add(e.code);
       invalidate();
@@ -109,6 +172,23 @@ export function CameraRig({ field, ring, needle, api }: Props) {
   useFrame((_, elapsed) => {
     const c = controls.current;
     if (!c) return;
+    const f = flight.current;
+    if (f) {
+      f.start ??= performance.now(); // el primer fotograma puede tardar: el tiempo cuenta desde que se ve
+      const t = Math.min(1, (performance.now() - f.start) / FLIGHT_MS);
+      const p = mix(f.from, f.to, ease(t));
+      setView(camera, c.target, p);
+      keepAbove(field, camera);
+      camera.lookAt(c.target);
+      if (needle.current) needle.current.style.transform = `rotate(${p.azimuth}rad)`;
+      if (t === 1) {
+        flight.current = null;
+        f.done(true);
+      }
+      invalidate();
+      return;
+    }
+    if (!c.enabled) return;
     // Tras un rato quieta no hay fotogramas y el primero traería un salto.
     const dt = Math.min(elapsed, 0.05);
     const offset = eye.current.copy(camera.position).sub(c.target);
@@ -139,16 +219,29 @@ export function CameraRig({ field, ring, needle, api }: Props) {
     camera.position.copy(c.target).add(offset);
     c.update();
 
-    const floor = groundAt(field, camera.position.x, camera.position.z) + CLEARANCE;
-    if (camera.position.y < floor) {
-      camera.position.y = floor;
-      camera.lookAt(c.target);
-    }
+    if (keepAbove(field, camera)) camera.lookAt(c.target);
     if (needle.current) needle.current.style.transform = `rotate(${c.getAzimuthalAngle()}rad)`;
     if (pressed.current.size || Math.abs(c.target.y - groundAt(field, x, z)) > 0.05) invalidate();
   });
 
   return null;
+}
+
+function setView(camera: PerspectiveCamera, target: Vector3, p: Pose) {
+  const [x, y, z] = offsetOf(p);
+  target.set(...p.target);
+  camera.position.set(target.x + x, target.y + y, target.z + z);
+  camera.fov = p.fov;
+  // Desde lejos, un plano cercano a medio metro dejaría sin precisión la profundidad.
+  camera.near = Math.max(NEAR, p.distance / 200);
+  camera.updateProjectionMatrix();
+}
+
+function keepAbove(field: HeightField, camera: PerspectiveCamera) {
+  const floor = groundAt(field, camera.position.x, camera.position.z) + CLEARANCE;
+  if (camera.position.y >= floor) return false;
+  camera.position.y = floor;
+  return true;
 }
 
 /** Suelo para la cámara: fuera del terreno vale el borde más próximo, y donde falta el dato, lo más alto. */

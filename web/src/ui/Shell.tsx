@@ -1,7 +1,7 @@
 import type { Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BRAND } from "../brand";
-import { flyToBox } from "../map/camera";
+import { flyToBox, isFramed } from "../map/camera";
 import { DraftLayer } from "../map/DraftLayer";
 import { MapView } from "../map/MapView";
 import { ParcelLayer } from "../map/ParcelLayer";
@@ -40,12 +40,13 @@ function outlineNotice({ official_area_m2, partial }: Outline) {
   return `Contorno del Catastro (${formatArea(official_area_m2)} en su ficha). ${warning}`;
 }
 
-function showParcel(map: MapLibre, { boundary }: Pick<Parcel, "boundary">) {
-  const ring = boundary.coordinates[0];
-  const lons = ring.map((p) => p[0]);
-  const lats = ring.map((p) => p[1]);
-  flyToBox(map, [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]);
+function boxOf({ boundary }: Pick<Parcel, "boundary">): [number, number, number, number] {
+  const lons = boundary.coordinates[0].map((p) => p[0]);
+  const lats = boundary.coordinates[0].map((p) => p[1]);
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
 }
+
+const showParcel = (map: MapLibre, parcel: Pick<Parcel, "boundary">) => flyToBox(map, boxOf(parcel));
 
 export function Shell() {
   const [map, setMap] = useState<MapLibre | null>(null);
@@ -54,6 +55,8 @@ export function Shell() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(idFromUrl);
   const [in3d, setIn3d] = useState(() => Boolean(HASH.exec(location.hash)?.[2]));
+  // La escena 3D de esta parcela sigue cargada al volver al mapa, para no perder la cámara.
+  const [kept3d, setKept3d] = useState(in3d);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [preview, setPreview] = useState<Shape | null>(null);
 
@@ -106,6 +109,7 @@ export function Shell() {
     setImporting(null);
     setNotice(null);
     setIn3d(false);
+    setKept3d(false);
     setSelectedId(id);
   }, []);
 
@@ -236,7 +240,12 @@ export function Shell() {
         key={selected.id}
         parcel={selected}
         onBack={() => open(null)}
-        onOpen3d={() => setIn3d(true)}
+        onOpen3d={() => {
+          // Se despega desde el mapa: la parcela tiene que estar a la vista.
+          if (map && !isFramed(map, boxOf(selected))) showParcel(map, selected);
+          setKept3d(true);
+          setIn3d(true);
+        }}
         onEdit={() => setDraft(startDraft(selected.boundary.coordinates[0]))}
         onDelete={remove}
       />
@@ -264,9 +273,16 @@ export function Shell() {
         <img src="/marca.svg" alt="" width="40" height="40" />
         <h1>{BRAND}</h1>
       </header>
-      {exploring ? (
-        <SceneView key={selected.id} parcel={selected} onClose={() => setIn3d(false)} />
-      ) : (
+      {selected && !drawing && kept3d && (
+        <SceneView
+          key={selected.id}
+          parcel={selected}
+          map={map}
+          active={in3d}
+          onClose={() => setIn3d(false)}
+        />
+      )}
+      {!exploring && (
         <>
           <SearchBox onFound={found} />
           <fieldset className="bases">

@@ -1,6 +1,18 @@
 import type { LngLatBoundsLike, Map as MapLibre } from "maplibre-gl";
 
 const MIN_VISIBLE = 80;
+const MIN_FRAMED = 100;
+
+/** Si la caja se ve entera y a un tamaño razonable. */
+export function isFramed(map: MapLibre, [w, s, e, n]: [number, number, number, number]) {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const corners = [map.project([w, n]), map.project([e, n]), map.project([e, s]), map.project([w, s])];
+  const inside = corners.every((p) => p.x >= 0 && p.y >= 0 && p.x <= clientWidth && p.y <= clientHeight);
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  return inside && size >= MIN_FRAMED;
+}
 
 /** Encuadra una caja en la parte del mapa que no tapan los paneles. */
 export function flyToBox(map: MapLibre, box: LngLatBoundsLike) {
