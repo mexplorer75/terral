@@ -96,7 +96,7 @@ navegador, en escritorio y en tamaño móvil, con el Chrome instalado; `npm run 
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz. La guía del botón «i» está en `Guide.tsx`: si cambia una función, hay que cambiarla también ahí |
 | `contracts` | Casos que servidor y navegador deben cumplir por igual |
-| `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md), [dibujo](docs/06-dibujo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
+| `docs` | [Plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md), [dibujo](docs/06-dibujo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
 
 ## Créditos y licencia
 
