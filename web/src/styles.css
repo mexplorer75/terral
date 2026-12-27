@@ -284,8 +284,8 @@ body,
 .search {
   z-index: 2;
   top: var(--hueco);
-  left: 180px;
-  width: min(400px, calc(100% - 420px));
+  left: 212px;
+  width: min(400px, calc(100% - 452px));
 }
 .search svg {
   flex: none;

@@ -2,7 +2,7 @@
 
 **Tu finca en 3D, con su relieve y su foto aérea reales, para recorrerla a pie o a vuelo de pájaro desde el navegador.**
 
-![Un cernícalo sobrevuela una finca en ladera; a mitad de vuelo la vista pasa de foto aérea a dibujo](docs/img/vuelo.gif)
+![Recorrido completo: dibujar una parcela en el mapa, verla en 3D con sus árboles, trazar un camino, poner una balsa, una caseta y un bancal, y recorrerla a pie y volando](docs/img/recorrido.gif)
 
 Dibuja una parcela sobre el mapa, o tráela con su referencia catastral, y Terral levanta su terreno con los datos abiertos del
 Instituto Geográfico Nacional. Encima colocas lo que hay de verdad: árboles, caminos, balsas, casetas, vallas, bancales y sensores.
@@ -13,8 +13,9 @@ Instituto Geográfico Nacional. Encima colocas lo que hay de verdad: árboles, c
 | **A pie, entre muros de bancal** | **Bancales marcados con líneas** |
 | ![Una persona con sombrero camina ante dos muros de piedra](docs/img/caminar.jpg) | ![Bancales de piedra en la ladera](docs/img/bancales.jpg) |
 
-<sub>Relieve y foto: CC BY 4.0 scne.es. El recuadro de la parcela es de ejemplo, y los caminos, la balsa, las casetas y los
-bancales se han puesto a mano para enseñar la aplicación.</sub>
+<sub>Relieve y foto: CC BY 4.0 scne.es. Las parcelas son de ejemplo, no lindes reales, y los caminos, la balsa, las casetas y los
+bancales se han puesto a mano para enseñar la aplicación. En el
+vídeo se han cortado las esperas.</sub>
 
 ## Qué se puede hacer
 
