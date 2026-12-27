@@ -1,0 +1,129 @@
+/* Identidad: cal (paneles), tinta, azulete (acción) y almagre (avisos). El verde lo pone el terreno. */
+:root {
+  --cal: #fbfcfe;
+  --cal-2: #e6e9f2;
+  --tinta: #12162b;
+  --tinta-2: #4b5170;
+  --azulete: #2438d6;
+  --almagre: #b8391b;
+  --radio: 12px;
+  --hueco: 16px;
+  --sombra: 0 1px 2px rgb(18 22 43 / 0.24), 0 10px 28px rgb(18 22 43 / 0.22);
+  font:
+    500 15px / 1.4 "Archivo Variable",
+    system-ui,
+    sans-serif;
+  color: var(--tinta);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root,
+.shell,
+.map {
+  height: 100%;
+  margin: 0;
+}
+.shell {
+  position: relative;
+  overflow: hidden;
+  background: var(--cal-2);
+}
+.brand,
+.bases,
+.coords,
+.notice {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  border: 0;
+  background: var(--cal);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+.brand {
+  top: var(--hueco);
+  left: var(--hueco);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 18px 4px 4px;
+}
+.brand img {
+  display: block;
+}
+.brand h1 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  font-stretch: 118%;
+  letter-spacing: -0.02em;
+}
+.bases {
+  top: var(--hueco);
+  right: var(--hueco);
+  display: flex;
+  padding: 4px;
+}
+.bases span {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: var(--tinta-2);
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+.bases input {
+  position: absolute;
+  opacity: 0;
+}
+.bases input:checked + span {
+  background: var(--azulete);
+  color: #fff;
+}
+.bases input:focus-visible + span {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+.coords {
+  left: var(--hueco);
+  bottom: var(--hueco);
+  display: flex;
+  gap: 16px;
+  padding: 10px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.notice {
+  top: 84px;
+  left: var(--hueco);
+  max-width: min(340px, calc(100% - 32px));
+  padding: 12px 14px;
+  background: var(--almagre);
+  color: #fff;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 560px) {
+  .coords {
+    bottom: 64px;
+  }
+  .bases span {
+    padding: 0 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bases span {
+    transition: none;
+  }
+}

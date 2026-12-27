@@ -1,0 +1,100 @@
+"""Qué se pide al IGN y cómo. Servicios comprobados en vivo en diciembre de 2026."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import httpx
+
+from terral.ign import asc
+
+BBox = tuple[float, float, float, float]  # oeste, sur, este, norte, en metros del EPSG
+
+USER_AGENT = "geodata-client/1.0"
+TIMEOUT = httpx.Timeout(30, connect=10)
+
+ORTHO_URL = "https://www.ign.es/wms-inspire/pnoa-ma"
+ORTHO_MAX_PX = 4096  # MaxWidth / MaxHeight del WMS
+
+
+@dataclass(frozen=True)
+class Coverage:
+    url: str
+    id: str
+    epsg: int
+    cell: float
+
+
+_MDT = "https://servicios.idee.es/wcs-inspire/mdt"
+_MDS = "https://wcs-mds.idee.es/mds"
+
+TERRAIN = Coverage(_MDT, "Elevacion25830_5", 25830, 5.0)
+TERRAIN_CANARIAS = Coverage(_MDT, "Elevacion4083_5", 4083, 5.0)
+# Altura de la vegetación sobre el suelo, LiDAR de 1.ª cobertura: puede ser más antigua que la ortofoto.
+VEGETATION = Coverage(_MDS, "mdsn_v025", 25830, 2.5)
+
+
+def terrain_for(lat: float) -> Coverage:
+    return TERRAIN_CANARIAS if lat < 30 else TERRAIN
+
+
+def snap(bbox: BBox, cell: float) -> BBox:
+    """Agranda la caja hasta la malla del producto: así el servidor no remuestrea."""
+    w, s, e, n = bbox
+    if not (w < e and s < n):
+        raise ValueError("Caja vacía: hace falta oeste < este y sur < norte")
+    return (
+        math.floor(w / cell) * cell,
+        math.floor(s / cell) * cell,
+        math.ceil(e / cell) * cell,
+        math.ceil(n / cell) * cell,
+    )
+
+
+def fetch_grid(client: httpx.Client, coverage: Coverage, bbox: BBox) -> asc.Grid:
+    w, s, e, n = snap(bbox, coverage.cell)
+    r = client.get(
+        coverage.url,
+        params=[
+            ("SERVICE", "WCS"),
+            ("VERSION", "2.0.1"),
+            ("REQUEST", "GetCoverage"),
+            ("CoverageId", coverage.id),
+            ("SUBSET", f"x({w},{e})"),
+            ("SUBSET", f"y({s},{n})"),
+            ("FORMAT", "application/asc"),
+        ],
+    )
+    r.raise_for_status()
+    return asc.parse(r.content, coverage.epsg)
+
+
+def fetch_ortho(client: httpx.Client, bbox: BBox, epsg: int, width: int, height: int) -> bytes:
+    """JPEG de la ortofoto PNOA de exactamente esa caja."""
+    if not (0 < width <= ORTHO_MAX_PX and 0 < height <= ORTHO_MAX_PX):
+        raise ValueError(f"El WMS sirve hasta {ORTHO_MAX_PX} px de lado; hay que pedir teselas")
+    r = client.get(
+        ORTHO_URL,
+        params={
+            "SERVICE": "WMS",
+            "VERSION": "1.3.0",
+            "REQUEST": "GetMap",
+            "LAYERS": "OI.OrthoimageCoverage",
+            "STYLES": "",
+            "CRS": f"EPSG:{epsg}",
+            "BBOX": ",".join(map(str, bbox)),
+            "WIDTH": width,
+            "HEIGHT": height,
+            "FORMAT": "image/jpeg",
+        },
+    )
+    r.raise_for_status()
+    # El WMS contesta 200 con un XML cuando algo va mal.
+    if not r.content.startswith(b"\xff\xd8"):
+        raise RuntimeError(f"El WMS no ha devuelto una imagen: {r.text[:200]!r}")
+    return r.content
+
+
+def new_client() -> httpx.Client:
+    return httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT, follow_redirects=True)

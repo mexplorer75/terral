@@ -1,0 +1,32 @@
+[project]
+name = "terral"
+version = "0.1.0"
+description = "Gemelo digital agrícola 3D explorable: API y geodatos"
+requires-python = ">=3.12,<3.15"
+license = "GPL-3.0-only"
+dependencies = [
+  "fastapi>=0.169,<1",
+  "uvicorn[standard]>=0.58,<1",
+  "httpx>=0.29,<1",
+  "numpy>=2.5,<3",
+  "pyproj>=3.8,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/terral"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["red: llama a servicios públicos del IGN (necesita internet)"]
+
+[tool.ruff]
+line-length = 110
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
