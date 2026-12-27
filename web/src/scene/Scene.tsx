@@ -2,8 +2,12 @@ import { Canvas, useThree } from "@react-three/fiber";
 import type { Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Texture } from "three";
-import { localFrame } from "../geo/frame";
+import { localFrame, type SceneXZ } from "../geo/frame";
 import type { Parcel } from "../parcels/api";
+import { readingOf, stateOf } from "../sensors/format";
+import { SensorPanel, type View } from "../sensors/SensorPanel";
+import { GroundTap, type Post, Sensors } from "../sensors/Sensors";
+import { useSensors } from "../sensors/useSensors";
 import { getHeights, getPhoto, getTerrain, type Terrain } from "../terrain/api";
 import { EditPanel } from "../trees/EditPanel";
 import { change, inside, newTree, remove, type SceneTree } from "../trees/edits";
@@ -159,6 +163,36 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
     setChosen(NONE);
   }, [edit, selected]);
 
+  const network = useSensors(parcel.id, active);
+  const [view, setView] = useState<View | null>(null); // qué se enseña de los sensores, o nada
+  const [spot, setSpot] = useState<SceneXZ | null>(null);
+  const [offRing, setOffRing] = useState(false);
+  const [newKind, setNewKind] = useState("");
+  const tags = useRef<HTMLDivElement>(null);
+  const placing = view?.at === "nuevo" || view?.at === "editar";
+  const show = useCallback((next: View | null) => {
+    setView(next);
+    setSpot(null);
+    setOffRing(false);
+  }, []);
+  const closeSensors = useCallback(() => show(null), [show]);
+  // La clave recién creada no se pierde por salir al mapa; lo demás se cierra.
+  useEffect(() => {
+    if (!active) setView((v) => (v?.at === "clave" ? v : null));
+  }, [active]);
+
+  const { sensors, kinds, now } = network;
+  const moving = view?.at === "editar" ? view.id : null;
+  const kind = newKind || kinds[0]?.kind || "";
+  const posts = useMemo(() => {
+    const all: Post[] = (sensors ?? []).map((s) => {
+      const [x, z] = (s.id === moving && spot) || [s.x, s.z];
+      return { id: String(s.id), kind: s.kind, x, z };
+    });
+    if (spot && view?.at === "nuevo") all.push({ id: "nuevo", kind, x: spot[0], z: spot[1] });
+    return all;
+  }, [sensors, moving, spot, view?.at, kind]);
+
   const ready = photo !== null || error !== null || waited;
   useEffect(() => {
     if (!map || !camera || !ready) return;
@@ -196,7 +230,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   return (
     <section
       ref={root}
-      data-tool={editing ? tool : undefined}
+      data-tool={editing ? tool : placing ? "colocar" : undefined}
       className={`scene${active ? " is-active" : ""}${visible ? " is-visible" : ""}`}
       aria-label={`${parcel.name} en 3D`}
       inert={!active}
@@ -231,11 +265,63 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 }}
               />
             )}
+            {visible && <Sensors posts={posts} field={world.field} tags={tags} />}
+            {visible && placing && (
+              <GroundTap
+                field={world.field}
+                onTap={(at) => {
+                  const within = inside(ring, ...at);
+                  setOffRing(!within);
+                  if (within) setSpot(at);
+                }}
+              />
+            )}
             <CameraRig field={world.field} ring={ring} needle={needle} onReady={setCamera} />
           </>
         )}
       </Canvas>
       <div ref={band} className="band" hidden />
+      {active && visible && world && !editing && (
+        <div ref={tags} className="tags">
+          {sensors?.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              data-post={s.id}
+              data-state={stateOf(s, now)}
+              className="tag"
+              aria-pressed={view !== null && "id" in view && view.id === s.id}
+              // Con un alta o una clave a medias, un toque de más no la cierra.
+              disabled={placing || view?.at === "clave"}
+              onClick={() => show({ at: "ficha", id: s.id })}
+            >
+              <span>
+                {s.name}
+                <b>{readingOf(s)}</b>
+              </span>
+            </button>
+          ))}
+          {view?.at === "nuevo" && spot && (
+            <div className="tag" data-post="nuevo">
+              <span>
+                <b>Aquí</b>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+      {active && view && !editing && (
+        <SensorPanel
+          parcelId={parcel.id}
+          state={network}
+          view={view}
+          onView={show}
+          spot={spot}
+          outside={offRing}
+          onKind={setNewKind}
+          onDone={closeSensors}
+        />
+      )}
       {active && editing && (
         <EditPanel
           state={forest}
@@ -262,7 +348,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
           onDone={finish}
         />
       )}
-      {active && !editing && (
+      {active && !editing && !view && (
         <div className="panel">
           <h2>{parcel.name}</h2>
           {error && (
@@ -290,6 +376,17 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 setEditing(true);
               }}
             />
+          )}
+          {world && (
+            <button
+              type="button"
+              onClick={() => {
+                setNewKind("");
+                show({ at: "lista" });
+              }}
+            >
+              {sensors?.length ? `Sensores (${sensors.length})` : "Sensores"}
+            </button>
           )}
           <button type="button" className="primary" onClick={onClose}>
             Volver al mapa

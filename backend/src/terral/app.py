@@ -10,6 +10,7 @@ from terral import db
 from terral.parcels.routes import router as parcels
 from terral.parcels.terrain_routes import router as terrain
 from terral.places import router as places
+from terral.sensors.routes import router as sensors
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ app = FastAPI(title="Terral", version="0.1.0", lifespan=lifespan)
 app.include_router(parcels)
 app.include_router(terrain)
 app.include_router(places)
+app.include_router(sensors)
 
 
 class Health(BaseModel):

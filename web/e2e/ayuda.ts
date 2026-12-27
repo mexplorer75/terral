@@ -49,7 +49,7 @@ export async function in3d(page: Page) {
 /** Casilla «N árboles», que aparece cuando el servidor termina de buscarlos. */
 export const treesBox = (page: Page) => page.getByRole("checkbox", { name: /árbol/ });
 
-const heading = (page: Page) =>
+export const heading = (page: Page) =>
   page.locator(".compass svg").evaluate((e) => Number.parseFloat((e as SVGElement).style.transform.slice(7)));
 
 /** Rumbo de la cámara en radianes, cuando deja de cambiar. */

@@ -21,7 +21,11 @@ const MOVES: Record<string, [ahead: number, right: number]> = {
 const TURNS: Record<string, number> = { KeyQ: 1, KeyE: -1 };
 
 const typing = (e: KeyboardEvent) =>
-  e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey;
+  e.target instanceof HTMLInputElement ||
+  e.target instanceof HTMLSelectElement ||
+  e.ctrlKey ||
+  e.metaKey ||
+  e.altKey;
 
 export const NEAR = 0.5;
 const FLIGHT_MS = 1300;

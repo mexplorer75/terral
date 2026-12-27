@@ -92,7 +92,8 @@
   margin: 0;
 }
 .scene[data-tool="añadir"] canvas,
-.scene[data-tool="zona"] canvas {
+.scene[data-tool="zona"] canvas,
+.scene[data-tool="colocar"] canvas {
   cursor: crosshair;
 }
 .band {
@@ -100,6 +101,107 @@
   border: 2px solid var(--azulete);
   background: rgb(36 56 214 / 0.16);
   pointer-events: none;
+}
+.tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Un punto en la cabeza del aparato; la etiqueta cuelga encima de él. */
+.tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  visibility: hidden;
+}
+.tag span {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  display: grid;
+  max-width: 180px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--cal);
+  color: var(--tinta-2);
+  box-shadow: var(--sombra);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.tag span::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: var(--cal);
+  border-bottom: 0;
+  transform: translateX(-50%);
+  content: "";
+}
+.tag b {
+  color: var(--azulete);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.tag[data-state="sin"] b {
+  color: var(--tinta-2);
+  font-size: 13px;
+}
+.tag[data-state="antigua"] b {
+  color: var(--almagre);
+}
+.tag[aria-pressed="true"] {
+  z-index: 1;
+}
+.tag[aria-pressed="true"] span {
+  outline: 3px solid var(--azulete);
+}
+.tag:focus-visible {
+  outline: 0;
+}
+.tag:focus-visible span {
+  outline: 3px solid var(--tinta);
+}
+.tag:disabled span {
+  pointer-events: none;
+}
+.tag.is-behind {
+  opacity: 0.45;
+}
+.sensors select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  border: 1px solid #a3a9c0;
+  border-radius: 9px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.command {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--cal-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: all;
 }
 .compass,
 .scene-help,
@@ -162,13 +264,15 @@
     padding: 12px;
   }
   /* Al corregir, el panel va abajo y ocupa poco: el árbol que se toca tiene que verse. */
-  .scene .tree-edit {
+  .scene .tree-edit,
+  .scene .sensors {
     top: auto;
     right: 8px;
     bottom: 32px;
     gap: 8px;
   }
   .tree-edit ~ .scene-help,
+  .sensors ~ .scene-help,
   .tree-edit .chosen p {
     display: none;
   }

@@ -71,6 +71,10 @@ def update_parcel(parcel_id: int, body: ParcelUpdate, db: Db) -> ParcelOut:
 @router.delete("/{parcel_id}", status_code=204)
 def delete_parcel(parcel_id: int, db: Db) -> None:
     parcel = get_parcel(db, parcel_id)
+    # Aquí dentro porque los sensores ya importan este módulo.
+    from terral.sensors.routes import forget_parcel
+
+    forget_parcel(db, parcel_id)
     # SQLite reutiliza los números: si quedaran, las heredaría la siguiente parcela.
     if edits := db.get(TreeEdits, parcel_id):
         db.delete(edits)

@@ -3,6 +3,7 @@ import {
   button,
   canvas3d,
   expect,
+  heading,
   in3d,
   saveFromCadastre,
   search,
@@ -54,9 +55,11 @@ test("buscar, dibujar, guardar, ver en 3D, volver y recargar", async ({ page, is
   expect((await canvas3d(page).screenshot()).length).toBeGreaterThan(60_000);
 
   const before = await steady(page);
-  await page.keyboard.press("KeyE", { delay: 500 });
+  // Hasta que gire, no un tiempo fijo: con el equipo ocupado hay pocos fotogramas.
+  await page.keyboard.down("KeyE");
+  await expect.poll(async () => Math.abs((await heading(page)) - before)).toBeGreaterThan(0.1);
+  await page.keyboard.up("KeyE");
   const turned = await steady(page);
-  expect(Math.abs(turned - before)).toBeGreaterThan(0.1);
 
   await button(page, "Volver al mapa").click();
   await expect(page.locator(".scene.is-visible")).toHaveCount(0);
