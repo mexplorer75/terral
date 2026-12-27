@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { DEMO } from "../brand";
 import type { SceneXZ } from "../geo/frame";
 import { Facts } from "../ui/Facts";
 import { createSensor, deleteSensor, renewKey, type Sensor, updateSensor } from "./api";
@@ -124,7 +125,9 @@ function Form({ parcelId, state, spot, outside, onKind, onView, sensor }: Props 
       } else if (spot) {
         const made = await createSensor(parcelId, { name: name.trim(), kind, x: spot[0], z: spot[1] });
         state.put(made.sensor);
-        onView({ at: "clave", sensor: made.sensor, value: made.key });
+        onView(
+          DEMO ? { at: "ficha", id: made.sensor.id } : { at: "clave", sensor: made.sensor, value: made.key },
+        );
       }
     });
   };
@@ -217,7 +220,13 @@ function Card({ state, onView, sensor }: Props & { sensor: Sensor }) {
             : [["Mide", sensor.label]]
         }
       />
-      {!last && <p className="muted">Sin lecturas: el aparato aún no ha enviado ninguna.</p>}
+      {!last && (
+        <p className="muted">
+          {DEMO
+            ? "Sin lecturas: en la demo no hay aparatos conectados."
+            : "Sin lecturas: el aparato aún no ha enviado ninguna."}
+        </p>
+      )}
       {state.error && <Alert>No se puede comprobar si hay lecturas nuevas. {state.error}</Alert>}
       {error && <Alert>{error}</Alert>}
       {asking ? (
@@ -247,9 +256,11 @@ function Card({ state, onView, sensor }: Props & { sensor: Sensor }) {
               Borrar
             </button>
           </div>
-          <button type="button" className="link" onClick={() => setAsking("clave")}>
-            Crear otra clave
-          </button>
+          {!DEMO && (
+            <button type="button" className="link" onClick={() => setAsking("clave")}>
+              Crear otra clave
+            </button>
+          )}
         </>
       )}
     </section>

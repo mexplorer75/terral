@@ -54,6 +54,7 @@ Las parcelas se guardan en `data/terral.db`, fuera de git. Para tener otra copia
 ## Qué no hace, y qué es estimado
 
 - **No tiene usuarios ni contraseñas.** Está pensado para usarse en tu ordenador: no lo dejes abierto en internet.
+  Para enseñarlo está la [demo](docs/07-demo.md), que no tiene servidor.
 - **Los árboles se buscan con un filtro de imagen, no con inteligencia artificial**, y falla: puede faltar o sobrar alguno.
 - **El relieve tiene un punto cada 5 metros.** No distingue muros; por eso los bancales se marcan a mano y su alto es una estimación.
 - **No inventa lecturas.** Un sensor sin aparato conectado pone «Sin lecturas».
@@ -96,8 +97,9 @@ navegador, en escritorio y en tamaño móvil, con el Chrome instalado; `npm run 
 | `backend/src/terral/cadastre.py` | Contorno de una parcela desde el Catastro |
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz. La guía del botón «i» está en `Guide.tsx`: si cambia una función, hay que cambiarla también ahí |
+| `web/src/demo` | Demo pública: hace de servidor en el navegador, con tres fincas de ejemplo |
 | `contracts` | Casos que servidor y navegador deben cumplir por igual |
-| `docs` | [Plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md), [dibujo](docs/06-dibujo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
+| `docs` | [Plan](docs/01-plan-fase-1.md), [árboles](docs/02-arboles.md), [sensores](docs/03-sensores.md), [finca](docs/04-finca.md), [paseo](docs/05-paseo.md), [dibujo](docs/06-dibujo.md), [demo](docs/07-demo.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
 
 ## Créditos y licencia
 

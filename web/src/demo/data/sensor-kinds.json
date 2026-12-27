@@ -1,0 +1,1 @@
+[{"kind":"temperatura","label":"Temperatura del aire","unit":"°C"},{"kind":"humedad_ambiente","label":"Humedad del aire","unit":"%"},{"kind":"humedad_suelo","label":"Humedad del suelo","unit":"%"},{"kind":"luminosidad","label":"Luz","unit":"klx"},{"kind":"ph","label":"Acidez del suelo","unit":"pH"},{"kind":"nivel_deposito","label":"Nivel del depósito","unit":"%"}]

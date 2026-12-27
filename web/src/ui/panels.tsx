@@ -1,4 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
+import { DEMO } from "../brand";
+import { DemoNote } from "../demo/DemoNote";
 import type { Parcel } from "../parcels/api";
 import { canClose, type Draft, formatArea, formatLength, measure, type Shape } from "../parcels/draft";
 import { ReliefFacts } from "../terrain/ReliefFacts";
@@ -55,10 +57,14 @@ export function ListPanel({ parcels, error, notice, onRetry, onOpen, onNew }: Li
           ))}
         </ul>
       )}
-      {parcels && (
-        <button type="button" className="primary" onClick={onNew}>
-          Dibujar parcela
-        </button>
+      {DEMO ? (
+        <DemoNote />
+      ) : (
+        parcels && (
+          <button type="button" className="primary" onClick={onNew}>
+            Dibujar parcela
+          </button>
+        )
       )}
     </section>
   );
@@ -124,14 +130,17 @@ export function DetailPanel({ parcel, onBack, onOpen3d, onEdit, onDelete }: Deta
           </div>
         </div>
       ) : (
-        <div className="row">
-          <button type="button" onClick={onEdit}>
-            Editar
-          </button>
-          <button type="button" onClick={() => setAsking(true)}>
-            Borrar
-          </button>
-        </div>
+        // Otro contorno necesitaría otro relieve y otra foto, y la demo no puede pedirlos.
+        !DEMO && (
+          <div className="row">
+            <button type="button" onClick={onEdit}>
+              Editar
+            </button>
+            <button type="button" onClick={() => setAsking(true)}>
+              Borrar
+            </button>
+          </div>
+        )
       )}
     </section>
   );

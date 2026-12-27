@@ -1,14 +1,21 @@
 import { type ReactNode, useRef } from "react";
+import { DEMO } from "../brand";
 import "./guide.css";
 
 interface Topic {
   title: string;
   body: ReactNode;
+  /** Lo que cambia en la demo. `null`: allí no está. */
+  demo?: ReactNode;
 }
+
+const shown = (topics: Topic[]) =>
+  DEMO ? topics.filter((t) => t.demo !== null).map((t) => ({ ...t, body: t.demo ?? t.body })) : topics;
 
 const MAP: Topic[] = [
   {
     title: "Buscar un sitio",
+    demo: null,
     body: (
       <p>
         Escribe un pueblo, un camino o una referencia catastral. Con una referencia trae el contorno del
@@ -18,6 +25,7 @@ const MAP: Topic[] = [
   },
   {
     title: "Dibujar una parcela",
+    demo: null,
     body: (
       <ul>
         <li>Pulsa «Dibujar parcela» y toca cada esquina. Se cierra tocando la primera.</li>
@@ -27,7 +35,8 @@ const MAP: Topic[] = [
     ),
   },
   {
-    title: "Ver, editar o borrar una parcela",
+    title: DEMO ? "Ver una parcela" : "Ver, editar o borrar una parcela",
+    demo: <p>Al elegirla salen su superficie, su relieve y «Ver en 3D».</p>,
     body: (
       <p>
         Al elegirla salen su superficie, su relieve y «Ver en 3D». «Borrar» quita también todo lo que tenga
@@ -72,6 +81,12 @@ const SCENE: Topic[] = [
   },
   {
     title: "Sensores",
+    demo: (
+      <p>
+        «Añadir sensor»: toca dónde está, elige qué mide y ponle nombre. En la demo no hay aparatos
+        conectados, así que pone «Sin lecturas»: aquí no se inventan datos.
+      </p>
+    ),
     body: (
       <p>
         «Añadir sensor»: toca dónde está, elige qué mide y ponle nombre. Te da una clave para que tu aparato
@@ -155,8 +170,8 @@ function Slope() {
 export function Guide({ in3d }: { in3d: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const parts: [string, Topic[]][] = [
-    ["En el mapa", MAP],
-    ["En 3D", SCENE],
+    ["En el mapa", shown(MAP)],
+    ["En 3D", shown(SCENE)],
   ];
   return (
     <>

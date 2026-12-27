@@ -2,7 +2,10 @@
 export async function send(url: string, init: RequestInit = {}): Promise<Response> {
   let r: Response;
   try {
-    r = await fetch(url, init);
+    // Escrito aquí entero: así la versión normal se compila sin la demo ni sus datos.
+    r = await (import.meta.env.MODE === "demo"
+      ? (await import("./demo/server")).answer(url, init)
+      : fetch(url, init));
   } catch (e) {
     if (init.signal?.aborted) throw e;
     throw new Error("No hay conexión con el servidor. Vuelve a intentarlo.");

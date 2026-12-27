@@ -1,6 +1,6 @@
 {
   "files": {
-    "includes": ["src/**", "e2e/**/*.ts", "*.ts", "*.json", "!package-lock.json"]
+    "includes": ["src/**", "!src/demo/data", "e2e/**/*.ts", "*.ts", "*.json", "!package-lock.json"]
   },
   "formatter": {
     "indentStyle": "space",

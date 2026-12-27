@@ -1,6 +1,6 @@
 import type { Map as MapLibre } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BRAND } from "../brand";
+import { BRAND, DEMO } from "../brand";
 import { flyToBox, isFramed } from "../map/camera";
 import { DraftLayer } from "../map/DraftLayer";
 import { MapView } from "../map/MapView";
@@ -286,7 +286,7 @@ export function Shell() {
       )}
       {!exploring && (
         <>
-          <SearchBox onFound={found} />
+          {!DEMO && <SearchBox onFound={found} />}
           <fieldset className="bases">
             <legend className="sr-only">Fondo del mapa</legend>
             {BASES.map(([id, label]) => (
