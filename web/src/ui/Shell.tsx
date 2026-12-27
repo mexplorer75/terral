@@ -1,39 +1,187 @@
-import { useEffect, useState } from "react";
+import type { Map as MapLibre } from "maplibre-gl";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BRAND } from "../brand";
-import type { LonLat } from "../geo/frame";
+import { DraftLayer } from "../map/DraftLayer";
 import { MapView } from "../map/MapView";
+import { ParcelLayer } from "../map/ParcelLayer";
 import type { BaseLayer } from "../map/style";
+import { createParcel, deleteParcel, listParcels, type Parcel, updateParcel } from "../parcels/api";
+import { addPoint, commit, type Draft, redo, type Shape, startDraft, toRing, undo } from "../parcels/draft";
+import { Coordinates } from "./Coordinates";
+import { DetailPanel, DrawPanel, ListPanel } from "./panels";
 
 const BASES: [BaseLayer, string][] = [
   ["foto", "Foto aérea"],
   ["mapa", "Mapa"],
 ];
 
-const degrees = (v: number, positive: string, negative: string) =>
-  `${Math.abs(v).toLocaleString("es-ES", { minimumFractionDigits: 5, maximumFractionDigits: 5 })}° ${v >= 0 ? positive : negative}`;
+const HASH = /^#parcela=(\d+)$/;
+const idFromUrl = () => Number(HASH.exec(location.hash)?.[1]) || null;
 
-function useServerDown() {
-  const [down, setDown] = useState(false);
-  useEffect(() => {
-    const ctl = new AbortController();
-    fetch("/api/health", { signal: ctl.signal })
-      .then((r) => setDown(!r.ok))
-      .catch(() => {
-        if (!ctl.signal.aborted) setDown(true);
-      });
-    return () => ctl.abort();
-  }, []);
-  return down;
+function showParcel(map: MapLibre, parcel: Parcel) {
+  const ring = parcel.boundary.coordinates[0];
+  const lons = ring.map((p) => p[0]);
+  const lats = ring.map((p) => p[1]);
+  const wide = map.getContainer().clientWidth > 700;
+  map.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
+    padding: wide
+      ? { left: 380, top: 90, right: 60, bottom: 60 }
+      : { left: 30, top: 80, right: 30, bottom: 330 },
+    maxZoom: 19,
+    duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900,
+  });
 }
 
 export function Shell() {
+  const [map, setMap] = useState<MapLibre | null>(null);
   const [base, setBase] = useState<BaseLayer>("foto");
-  const [point, setPoint] = useState<LonLat>([-3.53, 36.7585]);
-  const down = useServerDown();
+  const [parcels, setParcels] = useState<Parcel[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(idFromUrl);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [preview, setPreview] = useState<Shape | null>(null);
+
+  const crosshair = useRef<HTMLDivElement>(null);
+
+  const selected = parcels?.find((p) => p.id === selectedId) ?? null;
+  const shape = preview ?? draft?.shape;
+  const dirty = Boolean(draft?.past.length);
+  const drawing = draft !== null;
+
+  const load = useCallback(() => {
+    setLoadError(null);
+    listParcels().then(setParcels, (e: Error) => setLoadError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  useEffect(() => {
+    for (const id of ["foto", "mapa"]) {
+      map?.setLayoutProperty(id, "visibility", id === base ? "visible" : "none");
+    }
+  }, [map, base]);
+
+  useEffect(() => {
+    history.replaceState(null, "", selectedId ? `#parcela=${selectedId}` : location.pathname);
+  }, [selectedId]);
+
+  // Al elegir una parcela, el mapa va a ella. Guardar cambios de contorno no lo mueve.
+  useEffect(() => {
+    if (map && selected && !drawing) showParcel(map, selected);
+  }, [map, selected?.id]);
+
+  const finish = useCallback(() => {
+    setDraft(null);
+    setPreview(null);
+  }, []);
+  const change = useCallback((s: Shape) => {
+    setPreview(null);
+    setDraft((d) => d && commit(d, s));
+  }, []);
+
+  useEffect(() => {
+    if (!drawing) return;
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.target instanceof HTMLInputElement) return;
+      const key = e.key.toLowerCase();
+      const step = key === "y" || (key === "z" && e.shiftKey) ? redo : key === "z" ? undo : null;
+      if (!step) return;
+      e.preventDefault();
+      setDraft((d) => d && step(d));
+    };
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, [drawing]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const save = async (name: string) => {
+    if (!draft) return;
+    const boundary: Parcel["boundary"] = { type: "Polygon", coordinates: [toRing(draft.shape.points)] };
+    const saved = selected
+      ? await updateParcel(selected.id, dirty ? { name, boundary } : { name })
+      : await createParcel({ name, boundary });
+    setParcels((all) =>
+      selected ? (all ?? []).map((p) => (p.id === saved.id ? saved : p)) : [...(all ?? []), saved],
+    );
+    setSelectedId(saved.id);
+    finish();
+  };
+
+  const remove = async () => {
+    if (!selected) return;
+    await deleteParcel(selected.id);
+    setParcels((all) => all?.filter((p) => p.id !== selected.id) ?? null);
+    setSelectedId(null);
+  };
+
+  // La mira no siempre está en el centro del mapa: en el móvil sube para que no la tape el panel.
+  const addAtCrosshair = () => {
+    const at = crosshair.current?.getBoundingClientRect();
+    if (!map || !draft || !at) return;
+    const p = map.unproject([at.x + at.width / 2, at.y + at.height / 2]);
+    change(addPoint(draft.shape, [p.lng, p.lat]));
+  };
+
+  let panel = (
+    <ListPanel
+      parcels={parcels}
+      error={loadError}
+      onRetry={load}
+      onOpen={setSelectedId}
+      onNew={() => {
+        setSelectedId(null);
+        setDraft(startDraft());
+      }}
+    />
+  );
+  if (draft && shape) {
+    panel = (
+      <DrawPanel
+        isNew={!selected}
+        initialName={selected?.name ?? ""}
+        draft={draft}
+        shape={shape}
+        onUndo={() => setDraft(undo(draft))}
+        onRedo={() => setDraft(redo(draft))}
+        onAddCrosshair={addAtCrosshair}
+        onClose={() => change({ ...draft.shape, closed: true })}
+        onCancel={finish}
+        onSave={save}
+      />
+    );
+  } else if (selected) {
+    panel = (
+      <DetailPanel
+        key={selected.id}
+        parcel={selected}
+        onBack={() => setSelectedId(null)}
+        onEdit={() => setDraft(startDraft(selected.boundary.coordinates[0]))}
+        onDelete={remove}
+      />
+    );
+  }
 
   return (
     <main className="shell">
-      <MapView base={base} onPointer={setPoint} />
+      <MapView onReady={setMap} />
+      {map && (
+        <>
+          <ParcelLayer
+            map={map}
+            parcels={(parcels ?? []).filter((p) => !(drawing && p.id === selectedId))}
+            selectedId={selectedId}
+            onSelect={drawing ? null : setSelectedId}
+          />
+          {shape && <DraftLayer map={map} shape={shape} onPreview={setPreview} onCommit={change} />}
+          <Coordinates map={map} />
+        </>
+      )}
+      {drawing && !shape?.closed && <div ref={crosshair} className="crosshair" aria-hidden="true" />}
       <header className="brand">
         <img src="/marca.svg" alt="" width="40" height="40" />
         <h1>{BRAND}</h1>
@@ -47,15 +195,7 @@ export function Shell() {
           </label>
         ))}
       </fieldset>
-      <p className="coords">
-        <span>{degrees(point[1], "N", "S")}</span>
-        <span>{degrees(point[0], "E", "O")}</span>
-      </p>
-      {down && (
-        <p className="notice" role="status">
-          El servidor de {BRAND} no responde. El mapa funciona, pero no se pueden generar parcelas.
-        </p>
-      )}
+      {panel}
     </main>
   );
 }

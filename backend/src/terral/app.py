@@ -1,9 +1,23 @@
 """API de Terral. Los routers de cada fase se montan aquí."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-app = FastAPI(title="Terral", version="0.1.0")
+from terral import db
+from terral.parcels.routes import router as parcels
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    db.create_tables()
+    yield
+
+
+app = FastAPI(title="Terral", version="0.1.0", lifespan=lifespan)
+app.include_router(parcels)
 
 
 class Health(BaseModel):

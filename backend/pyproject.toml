@@ -10,6 +10,8 @@ dependencies = [
   "httpx>=0.29,<1",
   "numpy>=2.5,<3",
   "pyproj>=3.8,<4",
+  "sqlmodel>=0.0.53,<0.1",
+  "shapely>=2.2,<3",
 ]
 
 [dependency-groups]
@@ -27,6 +29,6 @@ testpaths = ["tests"]
 markers = ["red: llama a servicios públicos del IGN (necesita internet)"]
 
 [tool.ruff]
-line-length = 110
+line-length = 116
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

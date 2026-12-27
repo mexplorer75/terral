@@ -2,8 +2,10 @@
 
 Gemelo digital agrícola en 3D que se puede recorrer. «Terral» es un nombre provisional.
 
-**Estado:** fase 0 terminada. La aplicación arranca y muestra cartografía real del IGN. Todavía no se dibujan
-parcelas ni se genera el terreno en 3D: eso es la [fase 1](docs/01-plan-fase-1.md).
+**Estado:** se pueden dibujar, guardar, editar y borrar parcelas sobre cartografía real del IGN. Todavía no se
+genera el terreno en 3D: es lo siguiente en la [fase 1](docs/01-plan-fase-1.md).
+
+Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
 
 ## Arrancar
 
@@ -39,6 +41,7 @@ cd web && npm run check && npm test && npm run build
 |---|---|
 | `backend/src/terral/geo` | Coordenadas |
 | `backend/src/terral/ign` | Relieve, vegetación y ortofoto |
+| `backend/src/terral/parcels`, `web/src/parcels` | Parcelas: contorno, medidas y API |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz |
 | `contracts` | Casos que servidor y navegador deben cumplir por igual |
 | `docs` | [Informe de auditoría](docs/00-informe-auditoria.md), [plan](docs/01-plan-fase-1.md) y [decisiones](docs/decisiones/001-coordenadas.md) |
