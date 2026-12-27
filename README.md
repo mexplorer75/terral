@@ -7,7 +7,7 @@ IGN, y verlas en 3D con su relieve, su foto aérea y los árboles que se ven en 
 [fase 1](docs/01-plan-fase-1.md) está cerrada; de la fase 2 están hechos los [árboles](docs/02-arboles.md),
 que se pueden corregir a mano, los [sensores](docs/03-sensores.md), listos para recibir lecturas reales, y los
 [elementos de la finca](docs/04-finca.md): caminos, balsas, casetas y vallas. De la fase 3, se puede
-[recorrer a pie](docs/05-paseo.md). La vista 3D se puede ver como foto o como [dibujo](docs/06-dibujo.md).
+[recorrer a pie o volando](docs/05-paseo.md). La vista 3D se puede ver como foto o como [dibujo](docs/06-dibujo.md).
 
 Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
 
@@ -61,7 +61,7 @@ cd web && npm run e2e
 | `backend/src/terral/trees.py`, `web/src/trees` | Árboles: búsqueda en la foto, altura, modelo 3D y correcciones a mano |
 | `backend/src/terral/sensors`, `web/src/sensors` | Sensores: colocación, clave de cada aparato y entrada de lecturas |
 | `backend/src/terral/farm`, `web/src/farm` | Caminos, balsas, casetas y vallas dibujados a mano |
-| `web/src/avatar` | La persona, su paso, los choques y la cámara que la sigue |
+| `web/src/avatar` | La persona y el pájaro, cómo se mueven, los choques y la cámara que los sigue |
 | `backend/src/terral/cadastre.py` | Contorno de una parcela desde el Catastro |
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz |

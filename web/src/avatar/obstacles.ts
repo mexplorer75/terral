@@ -20,6 +20,8 @@ interface Box {
 interface Solid extends Box {
   /** Saca un círculo de dentro, por el lado más corto. `null` si no lo toca. */
   push: (x: number, z: number, r: number) => SceneXZ | null;
+  /** Altura a la que hay que ir para pasar por encima, o `null` si no está debajo. */
+  over?: (x: number, z: number) => number | null;
   /** Altura hasta la que tapa la vista en un punto, o `null` si no lo ocupa. */
   top?: (x: number, z: number) => number | null;
 }
@@ -69,8 +71,9 @@ const post = (x: number, z: number, radius: number): Solid => ({
   push: (px, pz, r) => away([x, z], px, pz, radius + r),
 });
 
-const wall = (a: SceneXZ, b: SceneXZ): Solid => ({
+const wall = (a: SceneXZ, b: SceneXZ, over: Solid["over"]): Solid => ({
   ...boxOf([a, b]),
+  over,
   push: (x, z, r) => away(nearest(a, b, x, z), x, z, r),
 });
 
@@ -91,7 +94,8 @@ function block(ring: SceneXZ[], top: number): Solid {
     const d = least || 1;
     return [edge[0] + ((edge[0] - x) / d) * r, edge[1] + ((edge[1] - z) / d) * r];
   };
-  return { ...boxOf(ring), push, top: (x, z) => (inside(ring, x, z) ? top : null) };
+  const cover = (x: number, z: number) => (inside(ring, x, z) ? top : null);
+  return { ...boxOf(ring), push, top: cover, over: cover };
 }
 
 /** Pie de una balsa: hasta donde llega su talud o su muro. */
@@ -110,6 +114,8 @@ export interface Place {
   floor: (x: number, z: number) => number;
   /** A dónde se llega queriendo ir a un punto: lo que estorba se rodea resbalando. `null` si no se cabe. */
   settle: (x: number, z: number, r?: number) => SceneXZ | null;
+  /** Altura de lo más alto que hay en un punto: suelo, copa, tejado… `NaN` si no hay suelo. */
+  over: (x: number, z: number) => number;
   /** Hay algo macizo entre la vista y ese punto. */
   blocks: (x: number, y: number, z: number) => boolean;
 }
@@ -132,7 +138,13 @@ export function placeOf(field: HeightField, trees: SceneTree[], items: Item[]): 
     } else if (i.kind === "valla") {
       const line = i.closed ? [...i.points, i.points[0] as SceneXZ] : i.points;
       line.slice(1).forEach((b, k) => {
-        solids.push(wall(line[k] as SceneXZ, b));
+        const a = line[k] as SceneXZ;
+        solids.push(
+          wall(a, b, (x, z) => {
+            const [px, pz] = nearest(a, b, x, z);
+            return Math.hypot(px - x, pz - z) < 0.6 ? ground(px, pz) + i.height_m : null;
+          }),
+        );
       });
     } else if (i.kind === "balsa") {
       const { foot, rim } = pondFoot(i, ground);
@@ -152,6 +164,20 @@ export function placeOf(field: HeightField, trees: SceneTree[], items: Item[]): 
       solids.push(block(corners, base + i.height_m + 0.8)); // con el tejado
     }
   }
+  const crowns = index(
+    trees.map((t) => {
+      const [y, r] = [ground(t.x, t.z), t.radius_m];
+      return {
+        x0: t.x - r,
+        x1: t.x + r,
+        z0: t.z - r,
+        z1: t.z + r,
+        top: (x: number, z: number) =>
+          Math.hypot(x - t.x, z - t.z) < r ? y + t.height_m : Number.NEGATIVE_INFINITY,
+      };
+    }),
+    0,
+  );
   const near = index(solids, 1);
   const onPath = index(
     paths.map((p) => ({ ...p, x0: p.x0 - p.half, x1: p.x1 + p.half, z0: p.z0 - p.half, z1: p.z1 + p.half })),
@@ -183,6 +209,12 @@ export function placeOf(field: HeightField, trees: SceneTree[], items: Item[]): 
       }
       return null;
     },
+    over: (x, z) =>
+      Math.max(
+        floor(x, z),
+        ...crowns(x, z).map((c) => c.top(x, z)),
+        ...near(x, z).map((s) => s.over?.(x, z) ?? Number.NEGATIVE_INFINITY),
+      ),
     blocks: (x, y, z) =>
       !(y > ground(x, z) + 0.2) || near(x, z).some((s) => y < (s.top?.(x, z) ?? -Infinity)),
   };

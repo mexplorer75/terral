@@ -1,8 +1,10 @@
-import { Vector3 } from "three";
+import { Box3, Vector3 } from "three";
 import { expect, test } from "vitest";
 import type { Item } from "../farm/api";
 import { HeightField } from "../scene/heightField";
 import type { SceneTree } from "../trees/edits";
+import { bird } from "./bird";
+import { CRUISE, DASH, type Flight, fly } from "./flight";
 import { advance, RUN, step, strike, WALK } from "./gait";
 import { GIRTH, placeOf, startNear } from "./obstacles";
 import { PLACE, person } from "./person";
@@ -57,7 +59,7 @@ const start = (): Walk => ({ x: 0, y: 10, z: 0, heading: 0, speed: 0, pace: 0, p
 /** Anda hacia el sur (+z), o en la dirección que se diga, tantos segundos. */
 function go(place: ReturnType<typeof placeOf>, seconds: number, view = 0, run = false, dt = 1 / 30) {
   const w = start();
-  for (let t = 0; t < seconds; t += dt) move(w, { ahead: 1, right: 0, run }, view, dt, place);
+  for (let t = 0; t < seconds; t += dt) move(w, { ahead: 1, right: 0, up: 0, run }, view, dt, place);
   return w;
 }
 
@@ -67,7 +69,7 @@ test("camina y corre a su velocidad, y se para", () => {
   expect(go(open, 5, 0, true).z).toBeCloseTo(RUN * 5, -1);
   const w = go(open, 2);
   let frames = 0;
-  while (move(w, { ahead: 0, right: 0, run: false }, 0, 1 / 30, open)) frames++;
+  while (move(w, { ahead: 0, right: 0, up: 0, run: false }, 0, 1 / 30, open)) frames++;
   expect(w.speed).toBe(0);
   expect(frames).toBeLessThan(40);
 });
@@ -75,7 +77,8 @@ test("camina y corre a su velocidad, y se para", () => {
 test("la derecha es la derecha de la cámara", () => {
   const w = start();
   // Mirando al sur, la derecha es el oeste.
-  for (let i = 0; i < 60; i++) move(w, { ahead: 0, right: 1, run: false }, 0, 1 / 30, placeOf(flat, [], []));
+  for (let i = 0; i < 60; i++)
+    move(w, { ahead: 0, right: 1, up: 0, run: false }, 0, 1 / 30, placeOf(flat, [], []));
   expect(w.x).toBeLessThan(-2);
   expect(Math.abs(w.z)).toBeLessThan(0.5);
 });
@@ -100,7 +103,7 @@ test("contra una valla en diagonal resbala, y un tronco se rodea", () => {
   w.x = 0.1; // casi de frente
   const place = placeOf(flat, [tree], []);
   for (let i = 0; i < 600; i++) {
-    move(w, { ahead: 1, right: 0, run: false }, 0, 1 / 30, place);
+    move(w, { ahead: 1, right: 0, up: 0, run: false }, 0, 1 / 30, place);
     expect(Math.hypot(w.x - tree.x, w.z - tree.z)).toBeGreaterThan(0.24 + GIRTH - 0.01);
   }
   expect(w.z).toBeGreaterThan(12);
@@ -174,4 +177,84 @@ test("los pies llegan al suelo y no se hunden, también en cuesta", () => {
         if (speed < RUN) expect(Math.min(...lows)).toBeLessThan(0.06);
       }
   f.dispose();
+});
+
+const aloft = (y = 40): Flight => ({
+  ...start(),
+  y,
+  rise: 0,
+  bank: 0,
+  beat: 1,
+  hover: 1,
+  clock: 0,
+});
+/** Vuela hacia el sur tantos segundos y da la menor distancia a lo que tuvo debajo. */
+function soar(f: Flight, place: ReturnType<typeof placeOf>, seconds: number, o = {}, dt = 1 / 30) {
+  let least = Infinity;
+  for (let t = 0; t < seconds; t += dt) {
+    fly(f, { ahead: 1, right: 0, up: 0, run: false, ...o }, 0, dt, place);
+    least = Math.min(least, f.y - place.over(f.x, f.z));
+  }
+  return least;
+}
+
+test("el pájaro vuela, sube, baja y se queda quieto en el aire", () => {
+  const open = placeOf(flat, [], []);
+  const f = aloft();
+  soar(f, open, 3);
+  expect(f.speed).toBeGreaterThan(CRUISE * 0.95);
+  expect(f.y).toBe(40);
+  soar(f, open, 2, { ahead: 0, up: 1 });
+  expect(f.y).toBeGreaterThan(46);
+  soar(f, open, 6, { ahead: 0 });
+  const [x, y, z] = [f.x, f.y, f.z];
+  soar(f, open, 2, { ahead: 0 });
+  expect([f.x, f.y, f.z]).toEqual([x, y, z]);
+  expect(f.hover).toBeCloseTo(1, 1);
+  // Por mucho que baje, no toca el suelo.
+  expect(soar(f, open, 20, { ahead: 0, up: -1 })).toBeGreaterThan(0.39);
+  // Ni se va del terreno, ni sube sin fin.
+  soar(f, open, 20, { run: true });
+  expect(f.z).toBeLessThanOrEqual(50);
+  soar(f, open, 80, { ahead: 0, up: 1 });
+  expect(f.y).toBeLessThanOrEqual(310);
+});
+
+test("el pájaro pasa por encima de árboles, casetas, balsas y vallas", () => {
+  for (const [trees, items] of [
+    [[tree], []],
+    [[], [hut]],
+    [[], [pond]],
+    [[], [fence]],
+  ] as [SceneTree[], Item[]][])
+    for (const run of [false, true])
+      for (const dt of [1 / 60, 0.05]) {
+        const place = placeOf(flat, trees, items);
+        const f = { ...aloft(11.2), z: -30, speed: run ? DASH : CRUISE };
+        expect(soar(f, place, 5, { run }, dt)).toBeGreaterThan(0.35);
+        expect(f.z).toBeGreaterThan(8);
+      }
+});
+
+test("con menos movimiento, parado no pide más fotogramas", () => {
+  const open = placeOf(flat, [], []);
+  const still = { ahead: 0, right: 0, up: 0, run: false };
+  expect(fly(aloft(), still, 0, 1 / 30, open, true)).toBe(false);
+  expect(fly(aloft(), still, 0, 1 / 30, open)).toBe(true);
+});
+
+test("en los giros se inclina hacia dentro", () => {
+  const f = { ...aloft(), speed: CRUISE };
+  for (let i = 0; i < 12; i++)
+    fly(f, { ahead: 0, right: 1, up: 0, run: false }, 0, 1 / 30, placeOf(flat, [], []));
+  const b = bird();
+  b.pose({ phase: 0, beat: 0, hover: 0, bank: f.bank, climb: 0 });
+  b.object.updateMatrixWorld(true);
+  // Mira hacia +z: su derecha es -x, y es el ala que baja.
+  const ends = b.object.children[0]?.children.map((c) => new Box3().setFromObject(c)) ?? [];
+  const right = ends.reduce((a, c) => (c.min.x < a.min.x ? c : a));
+  const left = ends.reduce((a, c) => (c.max.x > a.max.x ? c : a));
+  expect(right.min.y).toBeLessThan(left.min.y);
+  expect(left.max.x - right.min.x).toBeGreaterThan(0.6);
+  b.dispose();
 });

@@ -6,6 +6,8 @@ import type { Place } from "./obstacles";
 export interface Orders {
   ahead: number;
   right: number;
+  /** Subir (1) o bajar (-1), para el que vuela. */
+  up: number;
   run: boolean;
 }
 

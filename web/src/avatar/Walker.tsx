@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
   CanvasTexture,
   MathUtils,
@@ -12,24 +12,24 @@ import {
 import type { SceneXZ } from "../geo/frame";
 import { type CameraApi, MOVES, TURNS, typing } from "../scene/CameraRig";
 import { comic } from "../scene/comic";
-import type { Pose } from "../scene/pose";
+import { ease, type Pose } from "../scene/pose";
 import { SUN } from "../scene/sun";
 import { peek } from "../trees/peek";
-import { strike } from "./gait";
+import { AVATARS, type Avatar, type Who } from "./avatars";
+import type { Flight } from "./flight";
 import { type Place, startNear } from "./obstacles";
-import { type Figure, person } from "./person";
-import { clearance, move, type Orders, type Walk } from "./walk";
+import { clearance, type Orders } from "./walk";
 
-const HEAD = 1.5; // punto que mira la cámara de detrás
-const EYES = 1.62;
 const FOV = 55;
-const TILT = 0.2; // de salida, la cámara un poco por encima
 const DRAG = 0.0045; // radianes por píxel
 const TURN = 1.8; // radianes por segundo con Q y E
 const STEP = 0.05; // segundos
-const CLOSE = 0.12; // plano cercano, para no cortar lo que se tiene delante
+const ALOFT = 45; // metros a los que echa a volar
+const GLIDE = 0.9; // segundos que tarda la cámara en ir de un personaje a otro
 
 interface Props {
+  who: Who;
+  meter: RefObject<HTMLParagraphElement | null>;
   place: Place;
   ring: SceneXZ[];
   camera: CameraApi;
@@ -73,7 +73,7 @@ function shade() {
       .replace("#include <common>", "#include <common>\nuniform float comic;")
       .replace(
         "#include <opaque_fragment>",
-        "if (comic > 0.5) diffuseColor.a = 0.5 * smoothstep(0.26, 0.3, diffuseColor.a);\n#include <opaque_fragment>",
+        "if (comic > 0.5) diffuseColor.a = 0.5 * opacity * smoothstep(0.26, 0.3, diffuseColor.a / max(opacity, 0.01));\n#include <opaque_fragment>",
       );
   };
   // Alargada hacia el lado contrario al sol, con los pies cerca de un extremo.
@@ -92,6 +92,8 @@ function shade() {
   };
 }
 
+const LIFTS: Record<string, number> = { Space: 1, KeyC: -1 };
+
 interface Look {
   /** Giro de la cámara alrededor del que camina, como en `Pose`. */
   azimuth: number;
@@ -101,57 +103,119 @@ interface Look {
   now: number;
 }
 
-/** El que camina por la finca, con la cámara siguiéndolo. */
-export function Walker({ place, ring, camera, first, stick, wake, onReady, onView, onLeave }: Props) {
+/** Sitio de salida: el que camina, en un hueco de la parcela; el que vuela, en el aire. */
+function land(w: Flight, who: Who, place: Place, ring: SceneXZ[], [x, z]: SceneXZ) {
+  if (who === "pajaro") {
+    const y = place.over(x, z);
+    const at = Number.isNaN(y) ? startNear(place, ring, [x, z]) : ([x, z] as const);
+    if (!at) return false;
+    [w.x, w.z] = at;
+    w.y = Math.max(w.y, place.over(...at) + ALOFT);
+  } else {
+    const at = startNear(place, ring, [x, z]);
+    if (!at) return false;
+    [w.x, w.z] = at;
+    w.y = place.floor(...at);
+  }
+  Object.assign(w, { speed: 0, pace: 0, phase: 0, rise: 0, bank: 0, beat: 1, hover: 1 });
+  return true;
+}
+
+/** El que recorre la finca, con la cámara siguiéndolo. */
+export function Walker({
+  who,
+  meter,
+  place,
+  ring,
+  camera,
+  first,
+  stick,
+  wake,
+  onReady,
+  onView,
+  onLeave,
+}: Props) {
   const lens = useThree((s) => s.camera) as PerspectiveCamera;
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
-  const [figure, setFigure] = useState<Figure | null>(null);
+  const [figure, setFigure] = useState<Avatar | null>(null);
   const [blob, setBlob] = useState<ReturnType<typeof shade> | null>(null);
-  const walk = useRef<Walk>({ x: 0, y: 0, z: 0, heading: 0, speed: 0, pace: 0, phase: 0 });
-  const look = useRef<Look>({ azimuth: 0, pitch: TILT, far: 4, now: 4 });
+  const walk = useRef<Flight>({
+    x: 0,
+    y: Number.NEGATIVE_INFINITY,
+    z: 0,
+    heading: 0,
+    speed: 0,
+    pace: 0,
+    phase: 0,
+    rise: 0,
+    bank: 0,
+    beat: 1,
+    hover: 1,
+    clock: 0,
+  });
+  const look = useRef<Look>({ azimuth: 0, pitch: 0, far: 4, now: 4 });
   const driving = useRef(false);
   const moving = useRef(false);
+  /** De dónde viene la cámara al cambiar de personaje. */
+  const glide = useRef<{ from: Vector3; t: number } | null>(null);
+  const calm = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const keys = useRef(new Set<string>());
-  const now = useRef({ place, onReady, onView, onLeave });
-  now.current = { place, onReady, onView, onLeave };
+  const range = figure?.far ?? [4, 2, 9];
+  const now = useRef({ place, range, onReady, onView, onLeave });
+  now.current = { place, range, onReady, onView, onLeave };
 
   useEffect(() => {
     let gone = false;
-    let made: Figure | null = null;
+    let made: Avatar | null = null;
     let under: ReturnType<typeof shade> | null = null;
     // Generar el cuerpo ocupa al navegador un momento: antes se deja pintar el aviso.
     const timer = setTimeout(async () => {
-      made = person();
+      const avatar = AVATARS[who].make();
+      made = avatar;
       under = shade();
-      const l = look.current;
-      const w = walk.current;
+      const [l, w, at] = [look.current, walk.current, now.current.place];
+      [l.far] = avatar.far;
+      [l.pitch] = avatar.tilt;
+      const show = () => {
+        setFigure(avatar);
+        setBlob(under);
+      };
+      if (driving.current) {
+        // Ya se estaba dentro: se cambia de cuerpo en el sitio.
+        const found = land(w, who, at, ring, [w.x, w.z]);
+        if (found) {
+          show();
+          glide.current = calm ? null : { from: lens.position.clone(), t: 0 };
+        }
+        now.current.onReady(found);
+        invalidate();
+        return;
+      }
       let found = true;
       const arrived = camera.lend((free): Pose => {
-        const at = startNear(now.current.place, ring, [free.target[0], free.target[2]]);
-        if (!at) {
-          found = false;
-          return free;
-        }
-        [w.x, w.z] = at;
-        w.y = now.current.place.floor(...at);
         l.azimuth = free.azimuth;
         w.heading = l.azimuth + Math.PI;
+        // El que vuela sale más atrás, para tener delante lo que se estaba mirando.
+        const back = who === "pajaro" ? ALOFT * 1.2 : 0;
+        const from: SceneXZ = [
+          free.target[0] + Math.sin(l.azimuth) * back,
+          free.target[2] + Math.cos(l.azimuth) * back,
+        ];
+        found = land(w, who, at, ring, from);
+        if (!found) return free;
         const flat = Math.cos(l.pitch);
         const way = [Math.sin(l.azimuth) * flat, Math.sin(l.pitch), Math.cos(l.azimuth) * flat] as const;
-        l.now = clearance(now.current.place, [w.x, w.y + HEAD, w.z], way, l.far);
+        l.now = clearance(at, [w.x, w.y + avatar.head, w.z], way, l.far);
         return {
-          target: [w.x, w.y + HEAD, w.z],
+          target: [w.x, w.y + avatar.head, w.z],
           distance: l.now,
           polar: Math.PI / 2 - l.pitch,
           azimuth: l.azimuth,
           fov: FOV,
         };
       });
-      if (found) {
-        setFigure(made);
-        setBlob(under);
-      }
+      if (found) show();
       if (!(await arrived) || gone) return;
       driving.current = found;
       now.current.onReady(found);
@@ -160,13 +224,20 @@ export function Walker({ place, ring, camera, first, stick, wake, onReady, onVie
     return () => {
       gone = true;
       clearTimeout(timer);
-      driving.current = false;
-      peek.value = 0;
       made?.dispose();
       under?.dispose();
+      setFigure(null);
+      setBlob(null);
       invalidate();
     };
-  }, [camera, ring, invalidate]);
+  }, [who, camera, lens, ring, calm, invalidate]);
+  useEffect(
+    () => () => {
+      driving.current = false;
+      peek.value = 0;
+    },
+    [],
+  );
 
   useEffect(() => {
     const held = keys.current;
@@ -174,7 +245,9 @@ export function Walker({ place, ring, camera, first, stick, wake, onReady, onVie
       if (typing(e)) return;
       if (e.code === "Escape") return now.current.onLeave();
       if (e.code === "KeyV" && !e.repeat) return now.current.onView();
-      if (!(e.code in MOVES || e.code in TURNS || e.key === "Shift")) return;
+      // Con un botón enfocado, el espacio lo pulsa.
+      if (e.code === "Space" && e.target instanceof HTMLButtonElement) return;
+      if (!(e.code in MOVES || e.code in TURNS || e.code in LIFTS || e.key === "Shift")) return;
       if (e.key !== "Shift") e.preventDefault();
       held.add(e.code);
       invalidate();
@@ -207,7 +280,8 @@ export function Walker({ place, ring, camera, first, stick, wake, onReady, onVie
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const l = look.current;
-      l.far = MathUtils.clamp(l.far * Math.exp(e.deltaY * 0.0012), 2, 9);
+      const [, least, most] = now.current.range;
+      l.far = MathUtils.clamp(l.far * Math.exp(e.deltaY * 0.0012), least, most);
       invalidate();
     };
     canvas.addEventListener("pointerdown", grab);
@@ -230,8 +304,8 @@ export function Walker({ place, ring, camera, first, stick, wake, onReady, onVie
 
   // Con sus ojos se empieza mirando al frente.
   useEffect(() => {
-    look.current.pitch = first ? 0.06 : TILT;
-  }, [first]);
+    if (figure) look.current.pitch = figure.tilt[first ? 1 : 0];
+  }, [first, figure]);
   // Al cambiar de vista o de estorbos hay que volver a dibujar.
   useEffect(() => invalidate(), [first, place, invalidate]);
 
@@ -260,36 +334,40 @@ export function Walker({ place, ring, camera, first, stick, wake, onReady, onVie
         }
         if (code.startsWith("Shift")) o.run = true;
         turn += TURNS[code] ?? 0;
+        o.up += LIFTS[code] ?? 0;
       }
       l.azimuth += turn * TURN * dt;
       busy = turn !== 0;
       // Con pocos fotogramas se avanza a pasos cortos, para no saltarse ningún estorbo.
       for (let left = dt; left > 1e-4; left -= STEP)
-        busy = move(w, o, l.azimuth + Math.PI, Math.min(left, STEP), place) || busy;
+        busy = figure.move(w, o, l.azimuth + Math.PI, Math.min(left, STEP), place, calm) || busy;
       // Al ir de lado la cámara se va poniendo detrás, salvo de frente a ella.
       if (!first && w.pace > 0.2 && !turn && o.ahead >= 0)
-        l.azimuth += Math.sin(w.heading - l.azimuth - Math.PI) * 0.7 * dt;
+        l.azimuth += Math.sin(w.heading - l.azimuth - Math.PI) * figure.follow * dt;
     }
 
     const { object } = figure;
     object.position.set(w.x, w.y, w.z);
     object.rotation.y = w.heading;
     object.visible = !(first && driving.current);
-    const [sin, cos] = [Math.sin(w.heading), Math.cos(w.heading)];
+    figure.pose(w, place);
+
+    // La sombra cae hacia el lado contrario al sol, y desde lo alto se pierde.
+    const ground = place.floor(w.x, w.z);
+    const height = Number.isNaN(ground) ? 0 : Math.max(0, w.y - ground);
+    const { mesh } = blob;
+    const [bx, bz] = [w.x - (SUN.x / SUN.y) * height, w.z - (SUN.z / SUN.y) * height];
     const level = (x: number, z: number) => {
       const y = place.floor(x, z);
-      return Number.isNaN(y) ? 0 : y - w.y;
+      return Number.isNaN(y) ? w.y - height : y;
     };
-    strike(figure, w.phase, w.pace, (ahead, side) =>
-      level(w.x + side * cos + ahead * sin, w.z - side * sin + ahead * cos),
-    );
-    const { mesh } = blob;
-    mesh.position.set(w.x, w.y + 0.03, w.z);
+    mesh.position.set(bx, level(bx, bz) + 0.03, bz);
     const [sx, cx] = [Math.sin(mesh.rotation.y), Math.cos(mesh.rotation.y)];
-    mesh.rotation.x = -Math.atan(level(w.x + sx, w.z + cx) - level(w.x, w.z));
-    mesh.rotation.z = Math.atan(
-      (level(w.x + cx * 0.5, w.z - sx * 0.5) - level(w.x - cx * 0.5, w.z + sx * 0.5)) / 1,
-    );
+    mesh.rotation.x = -Math.atan(level(bx + sx, bz + cx) - level(bx, bz));
+    mesh.rotation.z = Math.atan(level(bx + cx * 0.5, bz - sx * 0.5) - level(bx - cx * 0.5, bz + sx * 0.5));
+    if (who === "pajaro") mesh.scale.set(0.75, 1, 0.3);
+    mesh.material.opacity = Math.max(0, 1 - height / 45);
+    if (meter.current) meter.current.textContent = `A ${Math.round(height)} m del suelo`;
 
     if (!driving.current) return;
     l.pitch = first ? MathUtils.clamp(l.pitch, -1.2, 1.3) : MathUtils.clamp(l.pitch, -0.35, 1.3);
@@ -297,26 +375,33 @@ export function Walker({ place, ring, camera, first, stick, wake, onReady, onVie
     const way = [Math.sin(l.azimuth) * flat, Math.sin(l.pitch), Math.cos(l.azimuth) * flat] as const;
     const at = eye.current;
     if (first) {
-      at.set(w.x, w.y + EYES, w.z);
+      at.set(w.x, w.y + figure.eyes, w.z);
       lens.position.copy(at);
       at.set(at.x - way[0], at.y - way[1], at.z - way[2]);
     } else {
-      at.set(w.x, w.y + HEAD, w.z);
+      at.set(w.x, w.y + figure.head, w.z);
       const fits = clearance(place, [at.x, at.y, at.z], way, l.far);
       // Se acerca deprisa, para no atravesar nada, y se aleja despacio.
       l.now = MathUtils.damp(l.now, fits, fits < l.now ? 14 : 3, dt);
       if (Math.abs(l.now - fits) > 0.01) busy = true;
       lens.position.set(at.x + way[0] * l.now, at.y + way[1] * l.now, at.z + way[2] * l.now);
     }
+    const g = glide.current;
+    if (g) {
+      g.t = Math.min(1, g.t + dt / GLIDE);
+      lens.position.lerpVectors(g.from, lens.position, ease(g.t));
+      if (g.t === 1) glide.current = null;
+      busy = true;
+    }
     lens.lookAt(at);
-    if (lens.near !== CLOSE || lens.fov !== FOV) {
-      lens.near = CLOSE;
+    if (lens.near !== figure.near || lens.fov !== FOV) {
+      lens.near = figure.near;
       lens.fov = FOV;
       lens.updateProjectionMatrix();
     }
     peek.value = first ? -1 : l.now;
     camera.aim(at, l.azimuth);
-    gl.domElement.dataset.walker = `${w.x.toFixed(2)},${w.z.toFixed(2)}`; // para las pruebas de navegador
+    gl.domElement.dataset.walker = `${w.x.toFixed(2)},${w.z.toFixed(2)},${height.toFixed(2)}`; // para las pruebas de navegador
     moving.current = busy;
     if (busy) invalidate();
   });

@@ -4,10 +4,12 @@ import { button, canvas3d, expect, heading, in3d, saveFromCadastre, steady, test
 const REF = "18142A01800047";
 
 const place = async (page: Page) => {
+  // Se escribe con el primer fotograma, que puede llegar después que los botones.
+  await expect(canvas3d(page)).toHaveAttribute("data-walker", /\d,/);
   const at = await canvas3d(page).getAttribute("data-walker");
-  return (at ?? "").split(",").map(Number) as [number, number];
+  return (at ?? "").split(",").map(Number) as [number, number, number];
 };
-const apart = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const apart = (a: number[], b: number[]) => Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0));
 
 /** Avanza hacia donde mira la cámara, con el teclado o con la palanca, hasta que se cumpla algo. */
 async function forward(page: Page, isMobile: boolean, until: () => Promise<void>) {
@@ -104,4 +106,48 @@ test("con «reducir movimiento» se camina igual, y Esc sale", async ({ page, is
   await page.keyboard.press("Escape");
   await button(page, "Volver al mapa").click();
   await expect(button(page, "Ver en 3D")).toBeVisible();
+});
+
+test("volar, subir, bajar y cambiar a persona y de vuelta", async ({ page, isMobile }, info) => {
+  test.setTimeout(100_000);
+  await saveFromCadastre(page, REF, `Vuelo ${info.project.name}`);
+  await button(page, "Ver en 3D").click();
+  await in3d(page);
+  const before = await heading(page);
+  await button(page, "Volar").click();
+  await expect(button(page, "Pájaro")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/^A \d+ m del suelo$/)).toBeVisible();
+  const start = await place(page);
+  expect(start[2]).toBeGreaterThan(20);
+  await page.screenshot({ path: `e2e/capturas/${info.project.name}-vuelo.png` });
+
+  /** Mantiene pulsado subir o bajar. */
+  const lift = async (key: string, name: string, until: () => Promise<void>) => {
+    if (!isMobile) {
+      await page.keyboard.down(key);
+      await until();
+      return page.keyboard.up(key);
+    }
+    const b = await button(page, name).boundingBox();
+    if (!b) throw new Error("no hay botón");
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await until();
+    await page.mouse.up();
+  };
+  const height = () => place(page).then((p) => p[2]);
+  await lift("Space", "Subir", () => expect.poll(height).toBeGreaterThan(start[2] + 3));
+  await lift("KeyC", "Bajar", () => expect.poll(height).toBeLessThan(start[2] - 2));
+  await forward(page, isMobile, () =>
+    expect.poll(async () => apart(await place(page), start)).toBeGreaterThan(8),
+  );
+
+  await button(page, "Persona").click();
+  await expect(button(page, "Dejar de caminar")).toBeVisible();
+  await expect.poll(height).toBeLessThan(0.3);
+  await button(page, "Pájaro").click();
+  await expect.poll(height).toBeGreaterThan(20);
+  await button(page, "Dejar de volar").click();
+  await expect(button(page, "Volar")).toBeVisible();
+  expect(await steady(page)).toBeCloseTo(before, 2);
 });

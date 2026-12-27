@@ -1,9 +1,21 @@
-# Fase 3: recorrer la finca a pie
+# Fase 3: recorrer la finca a pie o volando
 
-«Caminar» baja la cámara hasta una persona que se mueve por la parcela. Es el primer avatar. **Faltan el gato, el pájaro y
-el cambio de avatar**: la fase 3 no está cerrada.
+«Caminar» baja la cámara hasta una persona; «Volar», hasta un cernícalo que la ve desde arriba. Una vez dentro se cambia de
+uno a otro sin salir. **Falta el gato**: la fase 3 no está cerrada.
 
-## Moverse
+## Volar
+
+| | Teclado y ratón | Móvil |
+|---|---|---|
+| Volar | W A S D o flechas | Palanca |
+| Ir deprisa | Mayús | Palanca hasta el borde |
+| Subir y bajar | Espacio y C | Los dos botones de flecha |
+
+Lo demás, como a pie. Echa a volar 45 m por encima de lo que tiene debajo y el panel dice a qué altura del suelo va. Va a
+10 m/s, o a 24 deprisa, y sube hasta 300 m. No choca: pasa por encima de árboles, casetas, balsas y vallas. No se posa ni sale
+del terreno. Al cambiar a persona, esta aparece en el sitio libre más próximo de la parcela.
+
+## Andar
 
 | | Teclado y ratón | Móvil |
 |---|---|---|
@@ -31,7 +43,9 @@ No hay límite de pendiente: sube cualquier bancal. Si se ocultan los árboles, 
 - El suelo y las distancias son los del relieve del IGN: la persona mide 1,75 m y los pies pisan esa altura.
 - El **grano del suelo** que aparece de cerca es inventado (`web/src/scene/grain.ts`). La foto tiene 25 cm por píxel y a pie
   sería un borrón; el color sí es el suyo.
-- La persona no representa a nadie. Está generada en el código, sin modelos ni animaciones de terceros.
+- La persona no representa a nadie. Ella y el cernícalo están generados en el código, sin modelos ni animaciones de terceros.
+- El cernícalo tiene el tamaño de uno de verdad (unos 75 cm de punta a punta), pero vuela más deprisa y más alto si se le
+  pide. Que esté no quiere decir que los haya en la finca.
 
 ## Cómo está hecho (`web/src/avatar`)
 
@@ -41,6 +55,8 @@ No hay límite de pendiente: sube cualquier bancal. Si se ocultan los árboles, 
   cuesta.
 - `obstacles.ts` tiene el suelo y los estorbos; `walk.ts`, el movimiento y la distancia de la cámara. No dependen de la
   figura: valen para otros avatares.
+- `bird.ts` hace el cernícalo pluma a pluma y sus posturas; `flight.ts`, el vuelo.
+- `avatars.ts` reúne lo propio de cada uno. Otro avatar se añade ahí.
 - `Walker.tsx` lo une en la escena. `CameraRig` cede la cámara (`lend`) y la recupera (`recover`).
-- La sombra de la persona es una mancha bajo los pies. Rehacer las sombras a cada paso costaría dibujar todos los árboles.
-- Parado, no se dibuja nada.
+- La sombra es una mancha en el suelo, que se pierde al subir. Rehacer las sombras a cada paso costaría dibujar todos los árboles.
+- A pie y parado, no se dibuja nada. El pájaro aletea siempre, salvo que el sistema pida menos movimiento.

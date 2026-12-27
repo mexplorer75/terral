@@ -5,7 +5,7 @@ import type { Group, Raycaster, Texture } from "three";
 import { placeOf } from "../avatar/obstacles";
 import { useWalk } from "../avatar/useWalk";
 import { Walker } from "../avatar/Walker";
-import { Stick, WalkPanel } from "../avatar/WalkPanel";
+import { Lift, Stick, WalkPanel } from "../avatar/WalkPanel";
 import { Farm } from "../farm/Farm";
 import { FarmPanel } from "../farm/FarmPanel";
 import { Handles } from "../farm/Handles";
@@ -249,6 +249,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   }, [sensors, moving, spot, view?.at, kind]);
 
   const walk = useWalk(camera, active);
+  const meter = useRef<HTMLParagraphElement>(null);
   const place = useMemo(
     () =>
       walk.on && world ? placeOf(world.field, (showTrees && hasPhoto && trees) || [], farm.items) : null,
@@ -376,6 +377,8 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
                 place={place}
                 ring={ring}
                 camera={camera}
+                who={walk.who}
+                meter={meter}
                 first={walk.first}
                 stick={walk.stick}
                 wake={walk.wake}
@@ -464,8 +467,19 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
       )}
       {active && walk.state !== "no" && (
         <>
-          <WalkPanel state={walk.state} first={walk.first} onView={walk.onView} onLeave={walk.leave} />
+          <WalkPanel
+            state={walk.state}
+            who={walk.who}
+            onWho={walk.change}
+            meter={meter}
+            first={walk.first}
+            onView={walk.onView}
+            onLeave={walk.leave}
+          />
           {walk.state === "listo" && <Stick orders={walk.stick} onMove={walk.onMove} />}
+          {walk.state === "listo" && walk.who === "pajaro" && (
+            <Lift orders={walk.stick} onMove={walk.onMove} />
+          )}
         </>
       )}
       {active && !editing && !view && !farm.open && !walk.on && (
@@ -527,9 +541,14 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
           )}
           <div className="row pair leave">
             {world && camera && visible && (
-              <button type="button" onClick={walk.start}>
-                Caminar
-              </button>
+              <>
+                <button type="button" onClick={() => walk.start("persona")}>
+                  Caminar
+                </button>
+                <button type="button" onClick={() => walk.start("pajaro")}>
+                  Volar
+                </button>
+              </>
             )}
             <button type="button" className="primary" onClick={onClose}>
               Volver al mapa
@@ -553,7 +572,17 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
               <path className="to-south" d="M20 35 14 20h12Z" />
             </svg>
           </button>
-          {walk.on ? (
+          {walk.on && walk.who === "pajaro" ? (
+            <p className="scene-help">
+              <span className="with-mouse">
+                W A S D para volar y Mayús para ir deprisa. Espacio sube y C baja. Arrastra o usa Q E para
+                mirar, V cambia la vista y Esc sale.
+              </span>
+              <span className="with-touch">
+                La palanca vuela, y hasta el borde va deprisa. Arrastra para mirar.
+              </span>
+            </p>
+          ) : walk.on ? (
             <p className="scene-help">
               <span className="with-mouse">
                 W A S D para andar y Mayús para correr. Arrastra o usa Q E para mirar, V cambia la vista y Esc

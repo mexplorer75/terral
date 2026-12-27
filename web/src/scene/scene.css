@@ -222,8 +222,12 @@
   padding: 0 4px;
 }
 .leave {
-  grid-auto-columns: auto;
+  display: flex;
+  flex-wrap: wrap;
   white-space: nowrap;
+}
+.leave button {
+  flex: 1 1 auto;
 }
 .kinds {
   display: grid;
