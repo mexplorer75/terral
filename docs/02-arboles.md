@@ -34,6 +34,19 @@ Mirado a ojo sobre zonas de 80 × 80 m; no hay un recuento de campo con el que c
 
 Falla sobre todo con copas que se tocan, sombras de edificios o taludes y setos.
 
+## Corregir a mano
+
+«Corregir árboles», en el panel de la vista 3D: elegir uno para moverlo, cambiarle ancho y altura o quitarlo; añadir
+tocando el suelo; y marcar una zona para quitar muchos. Todo se puede deshacer y se guarda solo.
+
+- Las correcciones van en la tabla `tree_edits`, aparte de lo detectado (`data/trees/`), y se aplican encima en el
+  navegador (`web/src/trees/edits.ts`). Repetir la búsqueda no las borra.
+- Si una búsqueda nueva mueve un poco un árbol corregido, se reconoce por cercanía (1 m o tres cuartos de su radio).
+- Al encoger el contorno, lo puesto a mano que quede fuera deja de verse, pero no se pierde.
+- Cada guardado envía la lista entera. Con la misma parcela abierta en dos ventanas gana la última que guarde.
+- Deshacer dura hasta que se cierra la vista. Después queda «Volver a lo detectado», que quita todas las correcciones.
+- Con el teclado se puede quitar, deshacer y cambiar medidas, pero no elegir, añadir ni mover.
+
 ## Rendimiento
 
 - Búsqueda: 2-3 s en una parcela de 2 ha y 34 s en la de 1 km de lado, solo la primera vez. Se guarda en `data/trees/`
@@ -43,5 +56,4 @@ Falla sobre todo con copas que se tocan, sombras de edificios o taludes y setos.
 
 ## Pendiente
 
-- Corregir a mano: quitar, añadir o mover un árbol.
 - Los árboles de fuera de la linde siguen siendo solo foto.

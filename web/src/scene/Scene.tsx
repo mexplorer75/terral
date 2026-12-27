@@ -1,13 +1,16 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import type { Map as MapLibre } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Texture } from "three";
 import { localFrame } from "../geo/frame";
 import type { Parcel } from "../parcels/api";
 import { getHeights, getPhoto, getTerrain, type Terrain } from "../terrain/api";
-import { getTrees, type Tree } from "../trees/api";
+import { EditPanel } from "../trees/EditPanel";
+import { change, inside, newTree, remove, type SceneTree } from "../trees/edits";
+import { type Tool, TreeEditor } from "../trees/TreeEditor";
 import { Trees } from "../trees/Trees";
 import { TreesPanel } from "../trees/TreesPanel";
+import { useTrees } from "../trees/useTrees";
 import { type CameraApi, CameraRig, NEAR } from "./CameraRig";
 import { Ground } from "./Ground";
 import { HeightField } from "./heightField";
@@ -39,6 +42,7 @@ function Content(props: Parameters<typeof Ground>[0]) {
   return <Ground {...props} />;
 }
 
+const NONE: ReadonlySet<string> = new Set();
 const FOV = 45;
 const PATIENCE_MS = 2500; // si la foto tarda más, se entra con el relieve solo
 
@@ -68,10 +72,13 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   const [waited, setWaited] = useState(false);
   const [visible, setVisible] = useState(false);
   const root = useRef<HTMLElement>(null);
-  const [trees, setTrees] = useState<Tree[] | null>(null);
-  const [treesError, setTreesError] = useState<string | null>(null);
-  const [treesAttempt, setTreesAttempt] = useState(0);
   const [showTrees, setShowTrees] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [tool, setTool] = useState<Tool>("elegir");
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(NONE);
+  const [size, setSize] = useState<SceneTree | null>(null); // el último cambiado: el siguiente se añade igual
+  const [outside, setOutside] = useState(false); // se ha tocado fuera de la linde al añadir
+  const band = useRef<HTMLDivElement>(null);
 
   const frame = useMemo(() => localFrame(parcel.origin), [parcel]);
   const ring = useMemo(() => parcel.boundary.coordinates[0].map((p) => frame.toScene(p)), [parcel, frame]);
@@ -122,18 +129,35 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
     };
   }, [parcel, ring, world, photoAttempt]);
 
-  // Se buscan en la foto: se piden cuando el servidor ya la tiene. Mientras, la escena se puede recorrer.
   const hasPhoto = photo !== null;
+  const forest = useTrees(parcel.id, ring, hasPhoto);
+  const { trees, edit } = forest;
+  const selected = useMemo(() => trees?.filter((t) => chosen.has(t.id)) ?? [], [trees, chosen]);
+
+  const deselect = useCallback(() => setChosen(NONE), []);
+  const finish = useCallback(() => {
+    setEditing(false);
+    setTool("elegir");
+    setChosen(NONE);
+  }, []);
+  // Si se sale o el terreno se vuelve a cargar, se acaba de corregir.
   useEffect(() => {
-    if (!hasPhoto) return;
-    const ctl = new AbortController();
-    setTrees(null);
-    setTreesError(null);
-    getTrees(parcel.id, ctl.signal).then(setTrees, (e: Error) => {
-      if (!ctl.signal.aborted) setTreesError(e.message);
-    });
-    return () => ctl.abort();
-  }, [parcel, hasPhoto, treesAttempt]);
+    if (!active || !trees) finish();
+  }, [active, trees, finish]);
+
+  const add = (x: number, z: number) => {
+    if (!trees) return;
+    const within = inside(ring, x, z);
+    setOutside(!within);
+    if (!within) return setChosen(NONE);
+    const tree = newTree(trees, x, z, size);
+    edit((all) => change(all, tree, {}));
+    setChosen(new Set([tree.id]));
+  };
+  const removeChosen = useCallback(() => {
+    edit((all) => remove(all, selected));
+    setChosen(NONE);
+  }, [edit, selected]);
 
   const ready = photo !== null || error !== null || waited;
   useEffect(() => {
@@ -172,6 +196,7 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
   return (
     <section
       ref={root}
+      data-tool={editing ? tool : undefined}
       className={`scene${active ? " is-active" : ""}${visible ? " is-visible" : ""}`}
       aria-label={`${parcel.name} en 3D`}
       inert={!active}
@@ -188,12 +213,56 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
         {world && (
           <>
             <Content field={world.field} ring={ring} photo={photo} />
-            {trees && showTrees && hasPhoto && <Trees trees={trees} field={world.field} />}
+            {trees && showTrees && hasPhoto && <Trees trees={trees} chosen={chosen} field={world.field} />}
+            {trees && showTrees && editing && visible && (
+              <TreeEditor
+                trees={trees}
+                field={world.field}
+                tool={tool}
+                selected={selected}
+                band={band}
+                onSelect={(all) => {
+                  setOutside(false);
+                  setChosen(new Set(all.map((t) => t.id)));
+                }}
+                onAdd={add}
+                onMove={(t, x, z, gesture) => {
+                  if (inside(ring, x, z)) edit((all) => change(all, t, { x, z }), gesture);
+                }}
+              />
+            )}
             <CameraRig field={world.field} ring={ring} needle={needle} onReady={setCamera} />
           </>
         )}
       </Canvas>
-      {active && (
+      <div ref={band} className="band" hidden />
+      {active && editing && (
+        <EditPanel
+          state={forest}
+          selected={selected}
+          tool={tool}
+          outside={outside}
+          shown={showTrees}
+          onShow={(shown) => {
+            setShowTrees(shown);
+            if (!shown) deselect();
+          }}
+          onTool={(t) => {
+            setTool(t);
+            setOutside(false);
+            setShowTrees(true);
+            deselect();
+          }}
+          onResize={(t, to, gesture) => {
+            edit((all) => change(all, t, to), gesture);
+            setSize({ ...t, ...to });
+          }}
+          onRemove={removeChosen}
+          onDeselect={deselect}
+          onDone={finish}
+        />
+      )}
+      {active && !editing && (
         <div className="panel">
           <h2>{parcel.name}</h2>
           {error && (
@@ -213,11 +282,13 @@ export default function Scene({ parcel, map, active, onClose }: SceneProps) {
           )}
           {hasPhoto && (
             <TreesPanel
-              trees={trees}
-              error={treesError}
+              state={forest}
               shown={showTrees}
               onShow={setShowTrees}
-              onRetry={() => setTreesAttempt((n) => n + 1)}
+              onEdit={() => {
+                setShowTrees(true);
+                setEditing(true);
+              }}
             />
           )}
           <button type="button" className="primary" onClick={onClose}>

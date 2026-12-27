@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from terral import ortho, terrain, trees
 from terral.geo.frame import LocalFrame
 from terral.ign.coverages import new_client
-from terral.parcels.models import Parcel
+from terral.parcels.models import Parcel, TreeEdit, TreeEditList, TreeEdits
 from terral.parcels.routes import Db, get_parcel
 
 router = APIRouter(prefix="/api/parcels/{parcel_id}", tags=["relieve"])
@@ -63,7 +63,8 @@ class TreeOut(BaseModel):
 
 
 class TreesOut(BaseModel):
-    trees: list[TreeOut]
+    trees: list[TreeOut]  # tal como se detectaron
+    edits: list[TreeEdit]  # lo corregido a mano, que se aplica encima
     attribution: Literal["CC BY 4.0 scne.es"] = "CC BY 4.0 scne.es"
 
 
@@ -137,7 +138,7 @@ def photo(key: str, p: Saved, c: Client) -> Response:
 
 
 @router.get("/trees")
-def crowns(p: Saved, c: Client) -> TreesOut:
+def crowns(p: Saved, c: Client, db: Db) -> TreesOut:
     """Árboles vistos en la foto. La primera vez tarda unos segundos: hay que buscarlos."""
     origin = (p.origin_lon, p.origin_lat)
     ring = LocalFrame(*origin).to_scene(p.ring)
@@ -145,4 +146,14 @@ def crowns(p: Saved, c: Client) -> TreesOut:
         found = trees.load(c, p.id, ortho.plan(p.ring, origin), ring)
     except (ortho.OrthoError, trees.TreesError) as e:
         raise HTTPException(502, "No se han podido buscar los árboles. Vuelve a intentarlo.") from e
-    return TreesOut(trees=[TreeOut(**asdict(t)) for t in found])
+    saved = db.get(TreeEdits, p.id)
+    return TreesOut(trees=[TreeOut(**asdict(t)) for t in found], edits=saved.edits if saved else [])
+
+
+@router.put("/trees/edits", status_code=204)
+def save_edits(body: TreeEditList, p: Saved, db: Db) -> None:
+    """Sustituye todas las correcciones de la parcela."""
+    row = db.get(TreeEdits, p.id) or TreeEdits(parcel_id=p.id, edits=[])
+    row.edits = [e.model_dump(mode="json") for e in body.edits]
+    db.add(row)
+    db.commit()

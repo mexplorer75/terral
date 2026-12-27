@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from terral import cache
 from terral.db import session
 from terral.parcels.geometry import InvalidBoundary, Measures, clean_ring, measure
-from terral.parcels.models import Boundary, Parcel, ParcelCreate, ParcelOut, ParcelUpdate, now
+from terral.parcels.models import Boundary, Parcel, ParcelCreate, ParcelOut, ParcelUpdate, TreeEdits, now
 
 router = APIRouter(prefix="/api/parcels", tags=["parcelas"])
 Db = Annotated[Session, Depends(session)]
@@ -70,6 +70,11 @@ def update_parcel(parcel_id: int, body: ParcelUpdate, db: Db) -> ParcelOut:
 
 @router.delete("/{parcel_id}", status_code=204)
 def delete_parcel(parcel_id: int, db: Db) -> None:
-    db.delete(get_parcel(db, parcel_id))
+    parcel = get_parcel(db, parcel_id)
+    # SQLite reutiliza los números: si quedaran, las heredaría la siguiente parcela.
+    if edits := db.get(TreeEdits, parcel_id):
+        db.delete(edits)
+        db.flush()
+    db.delete(parcel)
     db.commit()
     cache.forget(parcel_id)

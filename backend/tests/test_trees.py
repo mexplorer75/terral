@@ -131,6 +131,54 @@ def test_si_falla_el_ign_se_puede_reintentar(api, services):
     assert api.get(f"/api/parcels/{p['id']}/trees").status_code == 200
 
 
+TREE = {"x": 1.5, "z": -2.0, "radius_m": 2.0, "height_m": 4.0, "color": "#405030"}
+EDITS = [
+    {"id": "a", "origin": [0.0, 5.0], "tree": None},
+    {"id": "b", "origin": [22.0, 14.0], "tree": TREE},
+    {"id": "c", "origin": None, "tree": TREE},
+]
+
+
+def test_las_correcciones_sobreviven_a_otra_busqueda(api, services):
+    p = create(api, FIELD).json()
+    url = f"/api/parcels/{p['id']}/trees"
+    assert api.get(url).json()["edits"] == []
+    assert api.put(f"{url}/edits", json={"edits": EDITS}).status_code == 204
+    cache.forget(p["id"])
+    r = api.get(url).json()
+    assert r["edits"] == EDITS
+    assert len(r["trees"]) == 3  # lo detectado se da entero
+    assert api.put(f"{url}/edits", json={"edits": []}).status_code == 204
+    assert api.get(url).json()["edits"] == []
+
+
+def test_una_parcela_nueva_no_hereda_correcciones(api, services):
+    p = create(api, FIELD).json()
+    api.put(f"/api/parcels/{p['id']}/trees/edits", json={"edits": EDITS})
+    assert api.delete(f"/api/parcels/{p['id']}").status_code == 204
+    again = create(api, FIELD).json()
+    assert again["id"] == p["id"]
+    assert api.get(f"/api/parcels/{again['id']}/trees").json()["edits"] == []
+
+
+@pytest.mark.parametrize(
+    "edits",
+    [
+        [EDITS[0], EDITS[0]],
+        [{"id": "a", "origin": None, "tree": None}],
+        [{"id": "a", "origin": None, "tree": TREE | {"radius_m": 0}}],
+        [{"id": "a", "origin": None, "tree": TREE | {"height_m": 400}}],
+        [{"id": "a", "origin": None, "tree": TREE | {"color": "red"}}],
+        [{"id": "a", "origin": None, "tree": TREE | {"x": 1e9}}],
+    ],
+    ids=["repetida", "vacía", "sin ancho", "altísimo", "color", "lejos"],
+)
+def test_no_guarda_correcciones_absurdas(api, edits):
+    p = create(api, FIELD).json()
+    assert api.put(f"/api/parcels/{p['id']}/trees/edits", json={"edits": edits}).status_code == 422
+    assert api.put("/api/parcels/999/trees/edits", json={"edits": []}).status_code == 404
+
+
 @pytest.mark.red
 def test_olivar_de_verdad():
     """80 × 80 m de olivar en Jaén: contados a ojo en la foto hay unos 130 olivos."""

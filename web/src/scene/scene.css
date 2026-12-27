@@ -40,7 +40,7 @@
 .trees p {
   margin: 0;
 }
-.trees label {
+.check {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -48,11 +48,58 @@
   font-weight: 650;
   cursor: pointer;
 }
-.trees input {
+.check input,
+.slider input {
+  accent-color: var(--azulete);
+}
+.check input {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--azulete);
+}
+.tree-edit [aria-pressed="true"],
+.tree-edit [aria-pressed="true"]:hover:enabled {
+  background: var(--azulete);
+  color: #fff;
+}
+.finish {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.finish .primary {
+  grid-column: 1 / -1;
+}
+.finish button {
+  padding: 0 8px;
+}
+.chosen {
+  display: grid;
+  gap: 8px;
+}
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.slider .value {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+}
+.scene[data-tool="añadir"] canvas,
+.scene[data-tool="zona"] canvas {
+  cursor: crosshair;
+}
+.band {
+  position: absolute;
+  border: 2px solid var(--azulete);
+  background: rgb(36 56 214 / 0.16);
+  pointer-events: none;
 }
 .compass,
 .scene-help,
@@ -113,6 +160,37 @@
     width: auto;
     max-width: calc(100% - 16px);
     padding: 12px;
+  }
+  /* Al corregir, el panel va abajo y ocupa poco: el árbol que se toca tiene que verse. */
+  .scene .tree-edit {
+    top: auto;
+    right: 8px;
+    bottom: 32px;
+    gap: 8px;
+  }
+  .tree-edit ~ .scene-help,
+  .tree-edit .chosen p {
+    display: none;
+  }
+  .finish {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .finish .primary {
+    grid-column: auto;
+  }
+  .tree-edit h2 {
+    display: none;
+  }
+  .tree-edit .slider {
+    grid-template-columns: 56px 1fr 52px;
+    align-items: center;
+  }
+  .tree-edit .slider input {
+    grid-area: 1 / 2;
+  }
+  .tree-edit .slider .value {
+    grid-area: 1 / 3;
+    text-align: right;
   }
   .compass {
     right: 8px;

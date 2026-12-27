@@ -4,7 +4,8 @@ Gemelo digital agrícola en 3D que se puede recorrer. «Terral» es un nombre pr
 
 **Estado:** se pueden buscar lugares y dibujar, guardar, editar y borrar parcelas sobre cartografía real del
 IGN, y verlas en 3D con su relieve, su foto aérea y los árboles que se ven en ella. La
-[fase 1](docs/01-plan-fase-1.md) está cerrada; de la fase 2 están hechos los [árboles](docs/02-arboles.md).
+[fase 1](docs/01-plan-fase-1.md) está cerrada; de la fase 2 están hechos los [árboles](docs/02-arboles.md),
+que se pueden corregir a mano.
 
 Las parcelas se guardan en `data/terral.db`, fuera de git. `TERRAL_DATA_DIR` cambia la carpeta.
 
@@ -55,7 +56,7 @@ cd web && npm run e2e
 | `backend/src/terral/terrain.py`, `web/src/terrain` | Relieve de cada parcela con alturas del IGN |
 | `web/src/scene` | Vista 3D: terreno, luz, cielo y cámara |
 | `backend/src/terral/ortho.py` | Foto aérea de cada parcela, ajustada a su relieve |
-| `backend/src/terral/trees.py`, `web/src/trees` | Árboles: búsqueda en la foto, altura y modelo 3D |
+| `backend/src/terral/trees.py`, `web/src/trees` | Árboles: búsqueda en la foto, altura, modelo 3D y correcciones a mano |
 | `backend/src/terral/cadastre.py` | Contorno de una parcela desde el Catastro |
 | `backend/src/terral/places.py`, `web/src/places` | Buscador de lugares |
 | `web/src/map`, `web/src/ui` | Mapa e interfaz |

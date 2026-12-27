@@ -1,6 +1,8 @@
 import type { SceneXZ } from "../geo/frame";
 import type { Terrain } from "../terrain/api";
 
+type Axis = "x" | "y" | "z";
+
 export type Grid = Pick<Terrain, "x0" | "z0" | "step" | "cols" | "rows">;
 
 /**
@@ -41,6 +43,47 @@ export class HeightField {
   clamp(x: number, z: number): SceneXZ {
     const { x0, z0 } = this.grid;
     return [Math.min(Math.max(x, x0), this.east), Math.min(Math.max(z, z0), this.south)];
+  }
+
+  /**
+   * Distancia hasta donde una línea toca el suelo, o `null`. `way` mide 1. Avanza a saltos de `stride` metros, así
+   * que puede pasarse una loma más estrecha que eso.
+   */
+  hit(
+    { from, way }: { from: Record<Axis, number>; way: Record<Axis, number> },
+    stride = this.grid.step / 2,
+  ): number | null {
+    // Tramo de la línea que pasa por encima de la rejilla y puede tocar el suelo.
+    let near = 0;
+    let far = Infinity;
+    const box = [
+      ["x", this.grid.x0, this.east],
+      ["y", this.lowest - 1, this.highest + 1],
+      ["z", this.grid.z0, this.south],
+    ] as const;
+    for (const [axis, low, high] of box) {
+      const a = (low - from[axis]) / way[axis];
+      const b = (high - from[axis]) / way[axis];
+      if (way[axis] === 0) {
+        if (from[axis] < low || from[axis] > high) return null;
+        continue;
+      }
+      near = Math.max(near, Math.min(a, b));
+      far = Math.min(far, Math.max(a, b));
+    }
+    const above = (t: number) =>
+      from.y + way.y * t - this.heightAt(...this.clamp(from.x + way.x * t, from.z + way.z * t));
+    for (let t = near; t <= far + stride; t += stride) {
+      if (!(above(Math.min(t, far)) <= 0)) continue;
+      let [low, high] = [Math.max(near, t - stride), Math.min(t, far)];
+      for (let i = 0; i < 12; i++) {
+        const half = (low + high) / 2;
+        if (above(half) <= 0) high = half;
+        else low = half;
+      }
+      return high;
+    }
+    return null;
   }
 
   /** `NaN` fuera de la rejilla o donde falta el dato. */

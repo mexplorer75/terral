@@ -1,3 +1,4 @@
+import type { Edit } from "../src/trees/api";
 import {
   button,
   canvas3d,
@@ -156,4 +157,98 @@ test("los árboles de la foto aparecen en 3D y se pueden quitar", async ({ page 
   await treesBox(page).check();
   await page.waitForTimeout(500);
   await expect(treesBox(page)).toBeChecked();
+});
+
+test("corregir los árboles: zona, deshacer, añadir, mover, medidas y recargar", async ({
+  page,
+  isMobile,
+}, info) => {
+  await saveFromCadastre(page, "18142A01800047", `Corregida ${info.project.name}`);
+  const [id] = page.url().match(/\d+(?=&|$)/) ?? [];
+  const edits = async (): Promise<Edit[]> =>
+    (await (await page.request.get(`/api/parcels/${id}/trees`)).json()).edits;
+  await button(page, "Ver en 3D").click();
+  await in3d(page);
+  await expect(treesBox(page)).toBeChecked();
+  const total = async () => Number.parseInt(await page.locator(".trees label").innerText(), 10);
+  const before = await total();
+  await button(page, "Corregir árboles").click();
+  const box = (await canvas3d(page).boundingBox()) ?? { width: 0, height: 0 };
+  // Centro de la parcela en pantalla. En el móvil el panel tapa la parte de arriba.
+  const [x, y] = [box.width / 2, box.height * (isMobile ? 0.52 : 0.5)];
+
+  const touch = isMobile ? await page.context().newCDPSession(page) : null;
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const steps = Array.from({ length: 7 }, (_, i) => ({
+      x: from[0] + ((to[0] - from[0]) * i) / 6,
+      y: from[1] + ((to[1] - from[1]) * i) / 6,
+    }));
+    for (const [i, at] of steps.entries()) {
+      const type = i ? "touchMove" : "touchStart";
+      if (touch) await touch.send("Input.dispatchTouchEvent", { type, touchPoints: [at] });
+      else {
+        await page.mouse.move(at.x, at.y);
+        if (!i) await page.mouse.down();
+      }
+    }
+    if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    else await page.mouse.up();
+  };
+
+  await button(page, "Zona").click();
+  await drag([x - 60, y - 60], [x + 60, y + 60]);
+  const many = page.getByRole("button", { name: /^Quitar \d+ árboles$/ });
+  const n = Number.parseInt((await many.innerText()).slice(7), 10);
+  await many.click();
+  await expect.poll(async () => (await edits()).length).toBe(n);
+  expect((await edits()).every((e) => e.tree === null)).toBe(true);
+  await button(page, "Deshacer").click();
+  await expect.poll(edits).toEqual([]);
+
+  // Se busca un hueco entre los árboles, que están cada 12 m.
+  await button(page, "Añadir").click();
+  const remove = button(page, "Quitar árbol");
+  const undo = button(page, "Deshacer");
+  let spot: [number, number] | null = null;
+  for (const [dx, dy] of [
+    [0, 0],
+    [9, 0],
+    [0, 9],
+    [9, 9],
+    [-9, 5],
+  ] as const) {
+    if (isMobile) await page.touchscreen.tap(x + dx, y + dy);
+    else await page.mouse.click(x + dx, y + dy);
+    await expect(remove).toBeVisible(); // nuevo, o el que ya estaba ahí
+    await page.waitForTimeout(300);
+    if (await undo.isEnabled()) {
+      spot = [x + dx, y + dy];
+      break;
+    }
+  }
+  if (!spot) throw new Error("No se ha podido añadir ningún árbol");
+  await expect.poll(async () => (await edits()).length).toBe(1);
+  const added = (await edits())[0]?.tree;
+  // El panel crece al elegir un árbol: no puede taparlo.
+  const panel = await page.locator(".tree-edit").boundingBox();
+  if (isMobile) expect(panel?.y).toBeGreaterThan(spot[1] + 30);
+  await page.screenshot({ path: `e2e/capturas/${info.project.name}-corregir.png` });
+
+  await drag(spot, [spot[0] + 30, spot[1] + 15]);
+  await expect.poll(async () => (await edits())[0]?.tree?.x).toBeGreaterThan((added?.x ?? 0) + 1);
+
+  await page.getByLabel("Altura").fill("9");
+  await page.getByLabel("Ancho").fill("6");
+  await expect.poll(async () => (await edits())[0]?.tree).toMatchObject({ height_m: 9, radius_m: 3 });
+  await button(page, "Hecho").click();
+  expect(await total()).toBe(before + 1);
+
+  await page.reload();
+  await in3d(page);
+  await expect(treesBox(page)).toBeChecked();
+  expect(await total()).toBe(before + 1);
+  await expect(page.getByText("1 corrección tuya")).toBeVisible();
+  await button(page, "Corregir árboles").click();
+  await button(page, "Volver a lo detectado").click();
+  await expect.poll(edits).toEqual([]);
 });

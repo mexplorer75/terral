@@ -59,6 +59,25 @@ test("si fallan los árboles, el terreno se ve igual y se pueden volver a buscar
   await expect(treesBox(page)).toBeChecked();
 });
 
+test("si no se guarda una corrección, se avisa y se puede guardar otra vez", async ({ page }, info) => {
+  await saveFromCadastre(page, REF, `Sin guardar ${info.project.name}`);
+  await button(page, "Ver en 3D").click();
+  await in3d(page);
+  await button(page, "Corregir árboles").click();
+  await fail(page, /\/trees\/edits$/, "Disco lleno");
+  await button(page, "Zona").click();
+  const { width = 0, height = 0 } = (await canvas3d(page).boundingBox()) ?? {};
+  await page.mouse.move(width / 2 - 60, height / 2 - 40);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + 60, height / 2 + 60, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("alert")).toContainText("Disco lleno");
+  await page.unroute(/\/trees\/edits$/);
+  await button(page, "Guardar otra vez").click();
+  await expect(page.getByText("Cambios guardados.")).toBeVisible();
+});
+
 test("si el IGN no sirve el mapa, avisa y se recupera", async ({ page }) => {
   let up = false;
   let last = Date.now();
